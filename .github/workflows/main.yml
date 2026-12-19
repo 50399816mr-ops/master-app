@@ -1,0 +1,32 @@
+name: بناء برنامج ويندوز
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch: {}
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: تنزيل الملفات
+        uses: actions/checkout@v4
+
+      - name: تهيئة Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: تثبيت المكتبات
+        run: npm install
+
+      - name: بناء ملف exe
+        run: npm run dist
+
+      - name: رفع ملف exe كمخرج
+        uses: actions/upload-artifact@v4
+        with:
+          name: برنامج-ويندوز
+          path: |
+            dist/*.exe
+          if-no-files-found: error
