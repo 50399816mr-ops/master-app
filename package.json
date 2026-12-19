@@ -1,0 +1,26 @@
+{
+  "name": "mawaeed-istilam-alsharikat",
+  "version": "1.0.0",
+  "description": "تطبيق مواعيد استلام الشركات",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
+  },
+  "build": {
+    "appId": "com.masterleader.mawaeed",
+    "productName": "مواعيد استلام الشركات",
+    "files": [
+      "main.js",
+      "preload.js",
+      "app.html"
+    ],
+    "win": { "target": "nsis" },
+    "mac": { "target": "dmg" },
+    "linux": { "target": "AppImage" }
+  }
+}
