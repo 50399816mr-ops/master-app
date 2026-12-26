@@ -2,31 +2,39 @@ name: بناء برنامج ويندوز
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ 'claude/**' ]
   workflow_dispatch: {}
 
 jobs:
   build-windows:
     runs-on: windows-latest
     steps:
-      - name: تنزيل الملفات
-        uses: actions/checkout@v4
-
-      - name: تهيئة Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 20
-
       - name: تثبيت المكتبات
         run: npm install
-
-      - name: بناء ملف exe
-        run: npm run dist
-
-      - name: رفع ملف exe كمخرج
+      - name: بناء النسخة المحمولة
+        run: npm run dist:payload -- --publish=never
+      - name: رفع النسخة المحمولة
         uses: actions/upload-artifact@v4
         with:
-          name: برنامج-ويندوز
-          path: |
-            dist/*.exe
+          name: portable-exe
+          path: dist/Master-Leader-Schedule-Portable-*.exe
+          if-no-files-found: error
+      - name: بناء نسخة التنصيب
+        shell: pwsh
+        run: |
+          $nsis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          if (-not (Test-Path $nsis)) { choco install nsis -y }
+          Push-Location build
+          & $nsis installer.nsi
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Pop-Location
+      - name: رفع نسخة التنصيب
+        uses: actions/upload-artifact@v4
+        with:
+          name: setup-exe
+          path: dist/Master-Leader-Schedule-Setup-*.exe
           if-no-files-found: error

@@ -1,26 +1,63 @@
 {
-  "name": "mawaeed-istilam-alsharikat",
-  "version": "1.0.0",
-  "description": "تطبيق مواعيد استلام الشركات",
-  "main": "main.js",
-  "scripts": {
-    "start": "electron .",
-    "dist": "electron-builder --publish=never"
-  },
-  "devDependencies": {
-    "electron": "^33.0.0",
-    "electron-builder": "^25.0.0"
-  },
+  "author": "Master-Leader",
   "build": {
-    "appId": "com.masterleader.mawaeed",
-    "productName": "مواعيد استلام الشركات",
+    "appId": "com.masterleader.schedule",
+    "asar": true,
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
     "files": [
       "main.js",
       "preload.js",
-      "app.html"
+      "fileIO.js",
+      "app/**/*",
+      "package.json",
+      "accessExport.js",
+      "accessExport.ps1",
+      "accessReader.cjs",
+      "serverCore.js",
+      "sharedFile.js"
     ],
-    "win": { "target": "nsis" },
-    "mac": { "target": "dmg" },
-    "linux": { "target": "AppImage" }
+    "portable": {
+      "artifactName": "Master-Leader-Schedule-Portable-${version}.exe"
+    },
+    "productName": "Master-Leader-Schedule",
+    "win": {
+      "icon": "build/icon.png",
+      "signAndEditExecutable": true,
+      "target": [
+        {
+          "arch": [
+            "x64"
+          ],
+          "target": "portable"
+        }
+      ]
+    },
+    "copyright": "Master-Leader"
+  },
+  "description": "مواعيد استلام الشركات - MASTER LEADER (EXE + Excel)",
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "license": "UNLICENSED",
+  "main": "main.js",
+  "name": "master-leader-schedule",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/fileIO.test.js && node test/reconcile.test.js && node test/serverCore.test.js && node test/sharedFile.test.js",
+    "dist:payload": "electron-builder --win portable dir",
+    "dist:portable": "electron-builder --win portable",
+    "dist:dir": "electron-builder --win dir",
+    "dist:setup": "cd build && makensis installer.nsi",
+    "dist": "npm run dist:payload && npm run dist:setup",
+    "dist:server": "electron-builder --win portable --config server-builder.json"
+  },
+  "version": "1.0.0",
+  "overrides": {
+    "ip-address": "10.0.1"
   }
 }

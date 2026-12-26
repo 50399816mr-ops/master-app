@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#0f172a"/>
+  <rect x="56" y="56" width="400" height="400" rx="72" fill="#2563eb"/>
+  <!-- warehouse roof -->
+  <path d="M116 232 L256 140 L396 232 L396 260 L116 260 Z" fill="#ffffff"/>
+  <!-- box body -->
+  <rect x="148" y="272" width="216" height="124" rx="10" fill="#ffffff"/>
+  <rect x="148" y="272" width="216" height="30" fill="#93c5fd"/>
+  <rect x="240" y="272" width="32" height="124" fill="#2563eb"/>
+  <!-- door lines -->
+  <rect x="176" y="322" width="44" height="10" rx="5" fill="#2563eb"/>
+  <rect x="292" y="322" width="44" height="10" rx="5" fill="#2563eb"/>
+</svg>

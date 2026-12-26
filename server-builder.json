@@ -1,0 +1,37 @@
+{
+  "appId": "com.masterleader.schedule.server",
+  "productName": "Master-Leader-Schedule-Server",
+  "asar": true,
+  "directories": {
+    "buildResources": "build",
+    "output": "dist-server"
+  },
+  "files": [
+    "main.js",
+    "preload.js",
+    "fileIO.js",
+    "serverCore.js",
+    "sharedFile.js",
+    "app/**/*",
+    "package.json",
+    "accessExport.js",
+    "accessExport.ps1",
+    "accessReader.cjs"
+  ],
+  "portable": {
+    "artifactName": "Master-Leader-Schedule-Server-${version}.exe"
+  },
+  "win": {
+    "icon": "build/icon.png",
+    "signAndEditExecutable": true,
+    "target": [
+      {
+        "arch": [
+          "x64"
+        ],
+        "target": "portable"
+      }
+    ]
+  },
+  "copyright": "Master-Leader"
+}
