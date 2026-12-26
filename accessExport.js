@@ -55,9 +55,9 @@ function verifyAccessFile(filePath, tables) {
   return counts;
 }
 
-function runPowerShell(scriptPath, payloadPath, outPath, timeoutMs) {
+function runPowerShell(scriptPath, payloadPath, outPath, timeoutMs, exe) {
   return new Promise((resolve, reject) => {
-    const proc = spawn('powershell.exe', [
+    const proc = spawn(exe || 'powershell.exe', [
       '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
       '-File', scriptPath, '-PayloadPath', payloadPath, '-OutPath', outPath
     ], { windowsHide: true });
@@ -92,7 +92,14 @@ async function buildAccessFile({ payload, targetPath, scriptPath, tmpDir }) {
   try {
     fs.writeFileSync(payloadPath, JSON.stringify({ tables }), 'utf8');
     try {
-      await runPowerShell(scriptPath, payloadPath, tmpAccdb);
+      try {
+        await runPowerShell(scriptPath, payloadPath, tmpAccdb);
+      } catch (first) {
+        // أوفيس 32 بت على ويندوز 64: محرك ACE لا يراه إلا PowerShell 32 بت
+        const ps32 = path.join(process.env.SystemRoot || 'C:\\Windows', 'SysWOW64', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+        if (!/not registered/i.test(String(first && first.message)) || !fs.existsSync(ps32)) throw first;
+        await runPowerShell(scriptPath, payloadPath, tmpAccdb, 0, ps32);
+      }
     } catch (e) {
       const msg = String(e && e.message || e);
       if (/provider|ACE|OLEDB|not registered|غير مسجل/i.test(msg)) {

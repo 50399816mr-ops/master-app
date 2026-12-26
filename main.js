@@ -353,9 +353,10 @@ function registerExportIpc() {
       const filename = safeExportFilename((payload && payload.filename) || 'تصدير.accdb');
       const filePath = await chooseExportPath(filename);
       if (!filePath) return { ok: true, canceled: true, filename, path: null };
-      const scriptPath = path.join(__dirname, 'accessExport.ps1');
-      let tmpDir = null;
-      try { tmpDir = app.getPath('temp'); } catch (e) {}
+      // PowerShell لا يقرأ من داخل app.asar: ننسخ السكربت إلى المجلد المؤقت
+      const tmpDir = app.getPath('temp');
+      const scriptPath = path.join(tmpDir, 'ml-accessExport-' + process.pid + '.ps1');
+      fs.writeFileSync(scriptPath, fs.readFileSync(path.join(__dirname, 'accessExport.ps1')));
       const res = await buildAccessFile({ payload, targetPath: filePath, scriptPath, tmpDir });
       return { ok: true, canceled: false, filename: path.basename(filePath), path: filePath, size: res.size };
     } catch (e) {

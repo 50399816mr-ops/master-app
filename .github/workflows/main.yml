@@ -15,6 +15,11 @@ jobs:
           node-version: 20
       - name: تثبيت المكتبات
         run: npm install
+      - name: تثبيت محرك Access للفحص
+        continue-on-error: true
+        run: choco install msaccess2010-redist-x64 -y
+      - name: فحص تصدير Access
+        run: node ci/access-smoke.js
       - name: بناء النسخة المحمولة
         run: npm run dist:payload -- --publish=never
       - name: رفع النسخة المحمولة

@@ -4245,6 +4245,43 @@
       playTone('click');
       document.getElementById('importExcelAllFile').click();
     };
+    // بقية بيانات التطبيق: «المطلوب» للجميع، والإعدادات والمستخدمون للمسؤول فقط.
+    // الاستيراد يضيف الناقص ولا يستبدل مستخدماً موجوداً.
+    async function importAppExtras(reqRows, designerIn, usersEnc) {
+      const added = { requests: 0, users: 0, settings: false };
+      const seen = new Set(requests.map(r => [r.supplier, r.start, r.note].join('|')));
+      (reqRows || []).forEach(r => {
+        const supplier = pad4Digits(r['رقم المورد'] || '');
+        const start = String(r['من تاريخ'] || '').trim();
+        const endRaw = String(r['إلى تاريخ'] || '').trim();
+        const end = isValidDateKey(endRaw) ? endRaw : null;
+        const note = String(r['الملاحظة'] || '');
+        const key = [supplier, start, note].join('|');
+        if (!supplier || !isValidDateKey(start) || seen.has(key)) return;
+        seen.add(key);
+        requests.push({ id: 'imp-' + Date.now().toString(36) + '-' + requests.length, supplier, note, start, end });
+        added.requests++;
+      });
+      if (added.requests) await kvSave('requests', requests);
+      if (!currentUser || currentUser.role !== 'admin') return added;
+      if (designerIn && typeof designerIn === 'object') {
+        designer = Object.assign({}, designer, designerIn);
+        await secureSet('ml_designer', designer);
+        applyDesigner();
+        added.settings = true;
+      }
+      const list = usersEnc ? await decryptUsers(usersEnc) : null;
+      (list || []).forEach(u => {
+        if (!u || !u.username || !u.password || isMaster(u) || users.some(x => eqUser(x.username, u.username))) return;
+        users.push(u);
+        added.users++;
+      });
+      if (added.users) await secureSet('ml_users', users);
+      return added;
+    }
+    function extrasText(a) {
+      return ` | ${a.requests} مطلوب | ${a.users} مستخدم${a.settings ? ' | والإعدادات' : ''}`;
+    }
     document.getElementById('importExcelAllFile').addEventListener('change', async (e) => {
       const file = e.target.files[0];
       e.target.value = '';
@@ -4258,7 +4295,7 @@
           const nameByNum = new Map(suppliers.map(x => [x.number, x.name]));
           supList.forEach(x => { if (!nameByNum.has(x.num)) nameByNum.set(x.num, x.name); });
           const apptList = accessAppointmentRows(tables, nameByNum);
-          if (!supList.length && !apptList.length) {
+          if (!supList.length && !apptList.length && !(tables['المطلوب'] || []).length && !(tables['الإعدادات'] || []).length) {
             playTone('error');
             showToast('لم يتم العثور على موردين أو مواعيد في ملف Access', 'warning');
             return;
@@ -4284,11 +4321,17 @@
           });
           if (addedSups > 0) await kvSave('suppliers', suppliers);
           if (addedRecords > 0) await persistInternalData(appData);
+          const parts = {};
+          (tables['الإعدادات'] || []).slice().sort((a, b) => a['الجزء'] - b['الجزء'])
+            .forEach(r => { parts[r['المفتاح']] = (parts[r['المفتاح']] || '') + (r['القيمة'] || ''); });
+          let designerIn = null;
+          try { designerIn = JSON.parse(parts.designer); } catch (e2) {}
+          const extras = await importAppExtras(tables['المطلوب'], designerIn, parts.usersEnc);
           renderAll();
           if (!document.getElementById('suppliersModal').classList.contains('hidden')) renderSuppliersTable();
           await syncBoundExcelFile();
           playTone('success');
-          showToast(`تم الاستيراد من Access بنجاح: ${addedRecords} موعد جديد | ${addedSups} مورد جديد`, 'success');
+          showToast(`تم الاستيراد من Access بنجاح: ${addedRecords} موعد جديد | ${addedSups} مورد جديد${extrasText(extras)}`, 'success');
         } catch (err) {
           console.error(err);
           playTone('error');
@@ -4354,11 +4397,15 @@
           if (addedRecords > 0) await persistInternalData(appData);
         }
 
+        let sys = null;
+        try { sys = readSystemDataSheet(wb); } catch (e2) { console.warn(e2); }
+        const reqRows = wb.SheetNames.includes('المطلوب') ? XLSX.utils.sheet_to_json(wb.Sheets['المطلوب'], { raw: false, defval: '' }) : [];
+        const extras = await importAppExtras(reqRows, sys && sys.designer, sys && sys.usersEnc);
         renderAll();
         if (!document.getElementById('suppliersModal').classList.contains('hidden')) renderSuppliersTable();
         await syncBoundExcelFile();
         playTone('success');
-        showToast(`تم الاستيراد بنجاح: ${addedRecords} موعد جديد | ${addedSups} مورد جديد`, 'success');
+        showToast(`تم الاستيراد بنجاح: ${addedRecords} موعد جديد | ${addedSups} مورد جديد${extrasText(extras)}`, 'success');
       } catch (err) {
         console.error(err);
         playTone('error');
@@ -5331,6 +5378,16 @@
           ],
           rows: requests.map(r => [r.supplier || '', nameByNum.get(r.supplier) || '', r.note || '', r.start || '', r.end || ''])
         });
+        // الإعدادات والمستخدمون (مشفّرون) مقسّمة أجزاء
+        const rows = [];
+        [['designer', JSON.stringify(designer || {})], ['usersEnc', usersBlob]].forEach(([k, v]) => {
+          for (let i = 0, n = 0; i < v.length; i += 30000, n++) rows.push([k, n, v.slice(i, i + 30000)]);
+        });
+        tables.push({
+          name: 'الإعدادات',
+          columns: [{ name: 'المفتاح', type: 'text' }, { name: 'الجزء', type: 'double' }, { name: 'القيمة', type: 'memo' }],
+          rows
+        });
       }
       return tables;
     }
@@ -5359,6 +5416,7 @@
     async function exportFullAccess() {
       if (!hasPerm('table.exportAccess') && !hasPerm('btnExportAll')) { denyPerm(); return; }
       await saveData(true);
+      await refreshUsersBlob(users);
       await exportAccessFile('full',
         `مواعيد_استلام_الشركات_${selectedYear || today.getFullYear()}.accdb`,
         'تم حفظ نسخة Access الشاملة بنجاح');
@@ -5371,6 +5429,7 @@
         showToast('مكتبة Excel غير محمّلة', 'error');
         return;
       }
+      await refreshUsersBlob(users);
       await saveExportWorkbook(
         buildWorkbook(),
         `مواعيد_استلام_الشركات_${selectedYear || today.getFullYear()}.xlsx`,
