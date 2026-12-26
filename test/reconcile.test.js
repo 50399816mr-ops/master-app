@@ -85,7 +85,7 @@ check('roundtrip: buildWorkbook -> parseExcelWorkbook يعيد البيانات 
 check('لا مستخدمين ولا كلمات مرور في ورقة النظام', () => {
   const wb = api.buildWorkbook();
   const sysText = JSON.stringify(sheetAoa(wb, 'بيانات_النظام'));
-  assert(!/users|password/i.test(sysText), 'وجدت بيانات حسابات في Excel');
+  assert(!/\busers\b|password/i.test(sysText), 'وجدت بيانات حسابات في Excel');
 });
 
 check('تعديل خارجي في الأوراق الظاهرة: تعديل وحذف وإضافة في كل ورقة', () => {

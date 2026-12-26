@@ -19,7 +19,8 @@
     return {
       appts,
       suppliers: new Map(((d && d.suppliers) || []).map(s => [String(s.number), s])),
-      requests: new Map(((d && d.requests) || []).map(r => [String(r.id), r]))
+      requests: new Map(((d && d.requests) || []).map(r => [String(r.id), r])),
+      users: new Map(((d && d.users) || []).map(u => [String(u.username).toLowerCase(), u]))
     };
   }
 
@@ -66,7 +67,13 @@
     const bd = base && base.designer, ld = local && local.designer, rd = remote && remote.designer;
     let designer = rd || ld || null;
     if (ld && rd && !eq(ld, rd) && bd && eq(rd, bd)) designer = ld;
-    return { data: { version: (remote || local).version, appData, suppliers, requests, designer }, conflicts };
+    // المستخدمون: تعارضهم يُحسم بصمت (بلا نافذة تعرض حساباتهم). ملف بلا مستخدمين لا يعني حذفهم
+    let users = (local && local.users) || [];
+    if (remote && remote.users) {
+      const hasBase = !!(base && base.users);
+      users = [...mergeMap(toMaps(hasBase ? base : null).users, toMaps(local).users, R.users, 'remote', 'user', []).values()];
+    }
+    return { data: { version: (remote || local).version, appData, suppliers, requests, designer, users }, conflicts };
   }
 
   // مقارنة لا تتأثر بترتيب السجلات ولا بالأيام الفارغة
@@ -74,7 +81,7 @@
     const canon = (d) => {
       const m = toMaps(d);
       const sorted = (x) => [...x.keys()].sort().map(k => x.get(k));
-      return stable([sorted(m.appts), sorted(m.suppliers), sorted(m.requests), (d && d.designer) || null]);
+      return stable([sorted(m.appts), sorted(m.suppliers), sorted(m.requests), (d && d.designer) || null, sorted(m.users)]);
     };
     return canon(a) === canon(b);
   }

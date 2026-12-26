@@ -653,7 +653,9 @@
       .app-header { grid-template-columns: 1fr auto 1fr; grid-template-areas: "exit title brand" "tools tools tools" "status actions actions"; padding: 8px 14px; gap: 6px 10px; }
       .header-right, .header-left { display: contents; }
       #btnExit { grid-area: exit; justify-self: start; }
-      .header-center { grid-area: title; }
+      .header-center { grid-area: title; display: flex; align-items: center; justify-content: center; gap: 12px; }
+      .site-logo { height: 56px; max-width: 110px; object-fit: contain; }
+      .site-place { font-size: 16px; font-weight: 800; color: var(--accent); }
       .designer-tag { grid-area: brand; justify-self: end; }
       .header-right-controls { grid-area: tools; }
       #boundExcelStatus { grid-area: status; align-self: center; }
@@ -731,7 +733,11 @@
       </div>
 
       <div class="header-center">
-        <h1>مواعيد استلام الشركات</h1>
+        <img id="siteLogo" class="site-logo hidden" alt="" />
+        <div>
+          <div id="sitePlace" class="site-place hidden"></div>
+          <h1>مواعيد استلام الشركات</h1>
+        </div>
       </div>
 
       <div class="header-left">
@@ -1002,6 +1008,17 @@
         </div>
       </div>
 
+      <div id="siteSection" style="margin-bottom: 20px;">
+        <h4 style="margin-bottom: 10px;">بيانات المكان (للمسؤول فقط)</h4>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+          <input type="text" id="sitePlaceInput" placeholder="اسم المكان — يظهر أعلى عنوان البرنامج" maxlength="80" style="flex:1; min-width:240px;" />
+          <img id="siteLogoPreview" class="logo-preview hidden" alt="" />
+          <button type="button" class="btn-ghost" id="siteLogoBtn">🖼️ اختيار صورة / لوجو</button>
+          <button type="button" class="btn-danger hidden" id="siteLogoRemove">حذف الصورة</button>
+          <input type="file" id="siteLogoFile" accept="image/*" class="hidden" />
+        </div>
+      </div>
+
       <div id="adminUsersSection">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom: 10px;">
           <h4 style="margin:0;">إدارة المستخدمين (للمسؤول فقط)</h4>
@@ -1046,6 +1063,7 @@
       <div class="modal-header">
         <h3 id="permTitle">🔐 الصلاحيات</h3>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn-warning" id="permButtons">🔘 صلاحية الأزرار</button>
           <button type="button" class="btn-success" id="permAll">✔ تحديد الكل</button>
           <button type="button" class="btn-danger" id="permNone">✖ إلغاء الكل</button>
           <button type="button" class="btn-ghost" id="permDefault">↺ الافتراضي</button>
@@ -1054,6 +1072,17 @@
       </div>
       <div class="hint-box">ضع علامة على كل عنصر تريد إظهاره أو السماح به لهذا المستخدم، وأزل العلامة لإخفائه. تُحفظ التغييرات تلقائيًا وتُطبَّق عند دخول المستخدم. (صلاحيات الموردين الفرعية تعمل فقط إذا كان زر «الموردين» مفعّلًا له.)</div>
       <div id="permBody"></div>
+    </div>
+  </div>
+
+  <div id="permBtnModal" class="modal-backdrop hidden" style="z-index:5300;">
+    <div class="modal" style="max-width: 620px;">
+      <div class="modal-header">
+        <h3 id="permBtnTitle">🔘 صلاحية الأزرار</h3>
+        <button type="button" class="btn-primary" onclick="closeModal('permBtnModal')">تم ✔</button>
+      </div>
+      <div class="hint-box">الأزرار المعلّمة تظهر لهذا المستخدم، وغير المعلّمة تختفي.</div>
+      <div class="perm-grid" id="permBtnBody"></div>
     </div>
   </div>
 
@@ -1569,7 +1598,29 @@
       Object.values(appData || {}).forEach(list => (list || []).forEach(it => { if (it.createdBy === oldN) { it.createdBy = newN; changed = true; } }));
       if (changed) saveData(true);
     }
-    function saveUsers() { return secureSet('ml_users', users); }
+    function saveUsers() { return secureSet('ml_users', users).then(pushUsers); }
+    async function pushUsers() {
+      if (!isServerMode() || !serverBootDone) return;
+      if (MLMerge.sameData(localSnapshot(), await loadSyncBase())) return;
+      await markExcelDirty(true);
+      syncBoundExcelFile(); // بلا انتظار حتى لا يتأخر الدخول
+    }
+    async function applyUsers(list) {
+      const editing = editingUserIndex !== null && users[editingUserIndex] ? users[editingUserIndex].username : null;
+      const perming = permUserIdx !== null && users[permUserIdx] ? users[permUserIdx].username : null;
+      users = JSON.parse(JSON.stringify(list));
+      if (!users.some(isMaster)) users.unshift({ username: 'MASTER', password: '121213', role: 'admin' });
+      const find = n => users.findIndex(u => eqUser(u.username, n));
+      if (editing !== null) { editingUserIndex = find(editing); if (editingUserIndex < 0) resetUserForm(); }
+      if (perming !== null) permUserIdx = find(perming);
+      await secureSet('ml_users', users);
+      if (!currentUser) return;
+      const me = users[find(currentUser.username)];
+      if (!me) { location.reload(); return; } // حُذف هذا الحساب من جهاز آخر
+      currentUser = me;
+      applyRoleHeaderUI();
+      if (!document.getElementById('settingsModal').classList.contains('hidden') && me.role === 'admin') renderUsersTable();
+    }
     const saveSuppliers = async () => { await kvSave('suppliers', suppliers); await markExcelDirty(true); await syncBoundExcelFile(); };
     const saveRequests = async () => { await kvSave('requests', requests); await markExcelDirty(true); await syncBoundExcelFile(); };
     let reqTimer = null;
@@ -1832,6 +1883,15 @@
       const inner = `${designer.logo ? `<img src="${designer.logo}" alt="" />` : ''}<span>تصميم : ${escapeHtml(name)}</span>`;
       document.getElementById('designerTag').innerHTML = inner;
       document.getElementById('loginBadge').innerHTML = inner;
+      const place = String(designer.place || '').trim();
+      const placeEl = document.getElementById('sitePlace');
+      placeEl.textContent = place;
+      placeEl.classList.toggle('hidden', !place);
+      const logoEl = document.getElementById('siteLogo');
+      if (designer.siteLogo) logoEl.src = designer.siteLogo; else logoEl.removeAttribute('src');
+      logoEl.classList.toggle('hidden', !designer.siteLogo);
+      const printTitle = document.querySelector('.print-day-title');
+      if (printTitle) printTitle.textContent = 'مواعيد الاستلام في يوم' + (place ? ' — ' + place : '');
     }
     let _designerSaveChain = Promise.resolve();
     function saveDesigner() {
@@ -2993,11 +3053,13 @@
       const readRes = await serverRead();
       excelName = readRes.name || excelName;
       if (!readRes.bytes.length) { serverRevision = readRes.revision; return true; }
-      const remote = parseExcelWorkbook(readRes.bytes).data;
+      const parsedRemote = parseExcelWorkbook(readRes.bytes);
+      const remote = parsedRemote.data;
+      if (parsedRemote.usersEnc) remote.users = await decryptUsers(parsedRemote.usersEnc);
       let base = await loadSyncBase();
       let prefer = 'remote';
       // أول مرة بلا أساس ولا تعديلات معلّقة: الملف هو المرجع (لا نُعيد سجلات حُذفت منه)
-      if (!base && isSharedMode() && !(await excelDirtyFlagAsync())) base = localSnapshot();
+      if (!base && isSharedMode() && !(await excelDirtyFlagAsync())) { base = localSnapshot(); delete base.users; }
       const probe = MLMerge.mergeData(base, localSnapshot(), remote, prefer);
       if (probe.conflicts.length) {
         const mine = await appConfirm(
@@ -3035,6 +3097,7 @@
           // مهلة عشوائية حتى لا تتزاحم الأجهزة على المحاولة نفسها
           if (attempt) await new Promise(r => setTimeout(r, Math.random() * Math.min(100 * attempt, 1000)));
           const sent = localSnapshot();
+          await refreshUsersBlob(sent.users || users);
           const bin = XLSX.write(buildWorkbook(), { bookType: 'xlsx', type: 'array', compression: true });
           try {
             const res = await serverWrite(bin instanceof Uint8Array ? bin : new Uint8Array(bin));
@@ -3183,7 +3246,7 @@
     }
 
     function openServerModeModal() {
-      if (!requirePerm('btnBindExcel')) return;
+      if (!requirePerm('btnServerMode')) return;
       document.getElementById('serverModeSelect').value = serverCfg.auto ? 'local' : serverCfg.mode;
       document.getElementById('serverAddressInput').value = serverCfg.address || '';
       document.getElementById('serverTokenInput').value = serverCfg.token || '';
@@ -3213,12 +3276,35 @@
       }
     }
 
+    // المستخدمون داخل ملف Excel مشفّرون (AES-GCM) حتى لا تُقرأ الأسماء وكلمات المرور من الملف
+    let usersBlob = '';
+    let usersKeyPromise = null;
+    function usersKey() {
+      return usersKeyPromise || (usersKeyPromise = crypto.subtle.digest('SHA-256', new TextEncoder().encode('MASTER-LEADER/users/v1'))
+        .then(h => crypto.subtle.importKey('raw', h, 'AES-GCM', false, ['encrypt', 'decrypt'])));
+    }
+    async function refreshUsersBlob(list) {
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await usersKey(), new TextEncoder().encode(JSON.stringify(list))));
+      const out = new Uint8Array(12 + ct.length);
+      out.set(iv, 0); out.set(ct, 12);
+      usersBlob = b64enc(out);
+    }
+    async function decryptUsers(blob) {
+      try {
+        const raw = b64dec(blob);
+        const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.subarray(0, 12) }, await usersKey(), raw.subarray(12));
+        const list = JSON.parse(new TextDecoder().decode(pt));
+        return Array.isArray(list) && list.length ? list : undefined;
+      } catch (e) { return undefined; }
+    }
     function currentExcelPayload() {
       return {
         version: EXCEL_PAYLOAD_VERSION,
         appData: appData || {},
         suppliers: suppliers || [],
         requests: requests || [],
+        users: typeof users !== 'undefined' ? users : [],
         designer: designer || { name: 'MASTER LEADER', logo: '', font: '', color: '' }
       };
     }
@@ -3322,7 +3408,8 @@
       XLSX.utils.book_append_sheet(wb, reqWs, 'المطلوب');
 
       // ورقة النظام: JSON كامل مقسم أجزاء — بدون مستخدمين/كلمات مرور إطلاقاً
-      const payload = { ...currentExcelPayload(), exportedAt: new Date().toISOString() };
+      const payload = { ...currentExcelPayload(), usersEnc: usersBlob, exportedAt: new Date().toISOString() };
+      delete payload.users;
       const sysRows = [['key', 'part', 'text'],
         ['تحذير', 0, JSON.stringify('ورقة بيانات النظام — لا تحرّرها ولا تحذفها؛ عدّل الأوراق الظاهرة فقط (البيانات/الموردين/المطلوب)')]];
       Object.keys(payload).forEach(key => {
@@ -3456,7 +3543,10 @@
           font: String(d.designer.font || ''),
           color: String(d.designer.color || '')
         };
+        if (d.designer.place) out.designer.place = String(d.designer.place);
+        if (d.designer.siteLogo) out.designer.siteLogo = String(d.designer.siteLogo);
       }
+      if (Array.isArray(d.users)) out.users = d.users;
       return out;
     }
 
@@ -3464,7 +3554,7 @@
       const ws = wb.Sheets[SYS_SHEET];
       if (!ws) return null;
       const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
-      const known = ['version', 'appData', 'suppliers', 'requests', 'designer', 'exportedAt'];
+      const known = ['version', 'appData', 'suppliers', 'requests', 'designer', 'usersEnc', 'exportedAt'];
       const buckets = {};
       for (let i = 1; i < aoa.length; i++) {
         const r = aoa[i] || [];
@@ -3681,7 +3771,7 @@
       if (sys) {
         const base = validateExcelPayload(sys);
         const { data, visibleEdits } = parseVisibleSheets(wb, base, true);
-        return { data, visibleEdits, hasSystem: true, exportedAt: sys.exportedAt || null };
+        return { data, visibleEdits, hasSystem: true, exportedAt: sys.exportedAt || null, usersEnc: sys.usersEnc || '' };
       }
       const hasVisible = ['البيانات', 'الموردين', 'المطلوب'].some(n => wb.Sheets[n]);
       if (!hasVisible) throw new Error('لا توجد أوراق بيانات معروفة في الملف (البيانات/الموردين/المطلوب)');
@@ -3693,6 +3783,7 @@
       appData = data.appData || {};
       suppliers = data.suppliers || [];
       requests = data.requests || [];
+      if (data.users && data.users.length) await applyUsers(data.users);
       if (data.designer) {
         designer = data.designer;
         await secureSet('ml_designer', designer);
@@ -4120,7 +4211,7 @@
     document.getElementById('btnServerTest').onclick = async () => { playTone('click'); await testServerConnection(); };
     document.getElementById('serverModeForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (!requirePerm('btnBindExcel')) return;
+      if (!requirePerm('btnServerMode')) return;
       const mode = document.getElementById('serverModeSelect').value;
       const address = document.getElementById('serverAddressInput').value.trim();
       const token = document.getElementById('serverTokenInput').value;
@@ -4653,6 +4744,8 @@
     function resetUserForm() {
       editingUserIndex = null;
       document.getElementById('userForm').reset();
+      document.getElementById('uName').readOnly = false;
+      document.getElementById('uRole').disabled = false;
       const pass = document.getElementById('uPass');
       pass.value = '';
       pass.type = 'password';
@@ -4666,6 +4759,7 @@
       const tbody = document.getElementById('usersTableBody');
       tbody.innerHTML = '';
       users.forEach((u, idx) => {
+        if (!canSeeUser(u)) return;
         const tr = document.createElement('tr');
         tr.innerHTML = `
           <td>${escapeHtml(u.username)}</td>
@@ -4685,7 +4779,9 @@
     window.editUser = (idx) => {
       if (!requireAdmin()) return;
       const u = users[idx];
-      if (!u) return;
+      if (!u || !canSeeUser(u)) return;
+      document.getElementById('uName').readOnly = isMaster(u);
+      document.getElementById('uRole').disabled = isMaster(u);
       document.getElementById('uName').value = u.username;
       // لا تُملأ كلمة المرور الحالية ولا تُعرض: فارغ = إبقاء الحالية.
       const pass = document.getElementById('uPass');
@@ -4727,6 +4823,8 @@
       if (dup) { playTone('error'); showToast('اسم المستخدم موجود مسبقًا!', 'error'); return; }
 
       if (editingUserIndex !== null) {
+        if (!canSeeUser(users[editingUserIndex])) return;
+        if (isMaster(users[editingUserIndex]) && (!eqUser(username, 'master') || role !== 'admin')) return;
         const password = enteredPassword || users[editingUserIndex].password;
         renameCreator(users[editingUserIndex].username, username);
         Object.assign(users[editingUserIndex], { username, password, role });
@@ -4750,10 +4848,49 @@
       resetUserForm();
       const isAdmin = currentUser && currentUser.role === 'admin';
       document.getElementById('adminUsersSection').classList.toggle('hidden', !isAdmin);
+      document.getElementById('siteSection').classList.toggle('hidden', !isAdmin);
+      renderSiteSection();
       document.getElementById('nonAdminNote').classList.toggle('hidden', isAdmin);
       if (isAdmin) renderUsersTable();
       document.getElementById('settingsModal').classList.remove('hidden');
     };
+    function renderSiteSection() {
+      document.getElementById('sitePlaceInput').value = designer.place || '';
+      const img = document.getElementById('siteLogoPreview');
+      if (designer.siteLogo) img.src = designer.siteLogo;
+      img.classList.toggle('hidden', !designer.siteLogo);
+      document.getElementById('siteLogoRemove').classList.toggle('hidden', !designer.siteLogo);
+    }
+    document.getElementById('sitePlaceInput').addEventListener('change', e => {
+      if (!requireAdmin()) return;
+      designer.place = e.target.value.trim();
+      saveDesigner();
+    });
+    document.getElementById('siteLogoBtn').onclick = () => { if (requireAdmin()) document.getElementById('siteLogoFile').click(); };
+    document.getElementById('siteLogoRemove').onclick = () => { if (!requireAdmin()) return; delete designer.siteLogo; saveDesigner(); renderSiteSection(); };
+    document.getElementById('siteLogoFile').addEventListener('change', e => {
+      const f = e.target.files[0];
+      e.target.value = '';
+      if (!f || !requireAdmin()) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const ratio = Math.min(1, 160 / Math.max(img.width, img.height));
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(img.width * ratio));
+          c.height = Math.max(1, Math.round(img.height * ratio));
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          designer.siteLogo = c.toDataURL('image/png');
+          saveDesigner();
+          renderSiteSection();
+          playTone('success');
+        };
+        img.onerror = () => showToast('تعذّرت قراءة الصورة', 'error');
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(f);
+    });
     document.getElementById('btnDarkTheme').onclick = () => { if (!requirePerm('btnThemeToggle')) return; setMode('dark'); playTone('click'); };
     document.getElementById('btnLightTheme').onclick = () => { if (!requirePerm('btnThemeToggle')) return; setMode('light'); playTone('click'); };
 
@@ -4801,7 +4938,10 @@
         { k: 'btnReport', l: 'زر «تقرير»', d: true },
         { k: 'btnEditOwnUser', l: 'زر «تعديل بيانات المستخدم»', d: true },
         { k: 'btnBindExcel', l: 'زر «حفظ Excel تلقائي»', d: true },
-        { k: 'btnImportExcelAll', l: 'زر «استيراد من ملف Excel»', d: true }
+        { k: 'btnImportExcelAll', l: 'زر «استيراد من ملف Excel»', d: true },
+        { k: 'btnManualYear', l: 'زر «اختر العام»', d: true },
+        { k: 'btnServerMode', l: 'زر «وضع الخادم»', d: true },
+        { k: 'btnExportAll', l: 'زر «تصدير» العلوي', d: true }
       ]},
       { group: 'التنقل بين الأيام', items: [
         { k: 'nav.sidebar', l: 'قائمة الشهور والأيام الجانبية', d: true },
@@ -4816,7 +4956,8 @@
         { k: 'row.edit', l: 'زر تعديل الشركة', d: true },
         { k: 'row.delete', l: 'زر حذف الشركة', d: true },
         { k: 'table.print', l: 'زر طباعة الجدول', d: true },
-        { k: 'table.export', l: 'زر حفظ نسخة Excel', d: true }
+        { k: 'table.export', l: 'زر حفظ نسخة Excel', d: true },
+        { k: 'table.exportAccess', l: 'زر حفظ نسخة Access', d: true }
       ]},
       { group: 'نافذة «مطلوب»', items: [
         { k: 'req.mark', l: 'مربعا «مطلوب / غير مطلوب» وكتابة الملاحظة', d: true },
@@ -4837,6 +4978,9 @@
       if (user && user.perms && Object.prototype.hasOwnProperty.call(user.perms, k)) return !!user.perms[k];
       return !!PERM_DEFAULTS[k];
     }
+    function isMaster(u) { return !!u && String(u.username).toLowerCase() === 'master'; }
+    // حساب المسؤول الافتراضي لا يراه ولا يعدّله إلا هو
+    function canSeeUser(u) { return !isMaster(u) || isMaster(currentUser); }
     function hasPerm(k) {
       if (!currentUser) return false;
       if (currentUser.role === 'admin') return true;
@@ -4853,7 +4997,8 @@
       show('btnSettings', isAdmin);
       show('yearSelect', hasPerm('yearSelect'));
       show('yearPicker', hasPerm('yearSelect'));
-      show('btnManualYear', hasPerm('yearSelect'));
+      show('btnManualYear', hasPerm('yearSelect') && hasPerm('btnManualYear'));
+      show('btnServerMode', hasPerm('btnServerMode'));
       show('btnRequired', hasPerm('btnRequired'));
       show('btnSuppliers', hasPerm('btnSuppliers'));
       show('btnThemeToggle', !isAdmin && hasPerm('btnThemeToggle'));
@@ -4862,14 +5007,17 @@
       show('btnEditOwnUser', !isAdmin && hasPerm('btnEditOwnUser'));
       show('btnBindExcel', hasPerm('btnBindExcel'));
       show('btnImportExcelAll', hasPerm('btnImportExcelAll'));
-      show('exportAllBox', hasPerm('table.export'));
+      show('exportAllBox', hasPerm('btnExportAll'));
       document.querySelector('.side-tabs').classList.toggle('hidden', !hasPerm('nav.sidebar'));
       show('btnPrevDay', hasPerm('nav.days'));
       show('btnNextDay', hasPerm('nav.days'));
       show('entryForm', hasPerm('entry.add'));
       show('btnPrint', hasPerm('table.print'));
       show('btnExportManual', hasPerm('table.export'));
-      show('btnExportAccessManual', hasPerm('table.export'));
+      show('btnExportAccessManual', hasPerm('table.exportAccess'));
+      show('btnSupImport', hasPerm('sup.import'));
+      show('btnSupExport', hasPerm('sup.export'));
+      show('btnSupDeleteAll', hasPerm('sup.delete'));
     }
 
     // ---- Permissions modal (admin) ----
@@ -4898,6 +5046,37 @@
           </div>
         </div>`).join('');
     }
+    const BUTTON_PERMS = ['btnManualYear', 'btnRequired', 'btnSuppliers', 'btnBindExcel', 'btnServerMode', 'btnImportExcelAll', 'btnExportAll',
+      'btnThemeToggle', 'btnAppearance', 'btnReport', 'btnEditOwnUser', 'nav.days', 'row.edit', 'row.delete', 'table.print',
+      'table.export', 'table.exportAccess', 'req.edit', 'sup.import', 'sup.export', 'sup.edit', 'sup.delete'];
+    function renderPermButtons() {
+      const u = users[permUserIdx];
+      if (!u) return;
+      const all = PERM_DEFS.flatMap(g => g.items);
+      document.getElementById('permBtnTitle').textContent = `🔘 أزرار المستخدم: ${u.username}`;
+      document.getElementById('permBtnBody').innerHTML = BUTTON_PERMS.map(k => `
+        <label class="perm-item">
+          <input type="checkbox" class="checkbox-lg" data-perm="${k}" ${permValue(u, k) ? 'checked' : ''} />
+          <span>${all.find(i => i.k === k).l}</span>
+        </label>`).join('');
+    }
+    document.getElementById('permButtons').onclick = () => {
+      if (!requireAdmin()) return;
+      renderPermButtons();
+      document.getElementById('permBtnModal').classList.remove('hidden');
+      playTone('click');
+    };
+    document.getElementById('permBtnBody').addEventListener('change', e => {
+      if (!requireAdmin()) return;
+      const u = users[permUserIdx];
+      const k = e.target.dataset && e.target.dataset.perm;
+      if (!u || !k) return;
+      if (!u.perms) u.perms = {};
+      u.perms[k] = e.target.checked;
+      saveUsers();
+      renderPermModal();
+      playTone('click');
+    });
     document.getElementById('permBody').addEventListener('change', e => {
       if (!requireAdmin()) { e.target.checked = !e.target.checked; return; }
       const k = e.target.dataset && e.target.dataset.perm;
@@ -5074,7 +5253,7 @@
     // اختيار العام يدوياً: «اختر العام» تفتح نافذة صغيرة لكتابة العام ثم
     // «موافق» أو Enter للذهاب إليه مباشرة بنفس منطق قائمة الأعوام.
     function openManualYear() {
-      if (!requirePerm('yearSelect')) return;
+      if (!requirePerm('yearSelect') || !requirePerm('btnManualYear')) return;
       playTone('click');
       const inp = document.getElementById('manualYearInput');
       inp.value = selectedYear || '';
@@ -5178,14 +5357,14 @@
         `تم تصدير ${n} مورد إلى ملف Access وحفظه بنجاح`);
     }
     async function exportFullAccess() {
-      if (!requirePerm('table.export')) return;
+      if (!hasPerm('table.exportAccess') && !hasPerm('btnExportAll')) { denyPerm(); return; }
       await saveData(true);
       await exportAccessFile('full',
         `مواعيد_استلام_الشركات_${selectedYear || today.getFullYear()}.accdb`,
         'تم حفظ نسخة Access الشاملة بنجاح');
     }
     async function exportFullExcel() {
-      if (!requirePerm('table.export')) return;
+      if (!hasPerm('table.export') && !hasPerm('btnExportAll')) { denyPerm(); return; }
       await saveData(true);
       if (typeof XLSX === 'undefined') {
         playTone('error');
@@ -5201,7 +5380,7 @@
     document.getElementById('btnExportAccessManual').onclick = exportFullAccess;
     document.getElementById('btnExportManual').onclick = exportFullExcel;
     document.getElementById('btnExportAll').onclick = async () => {
-      if (!requirePerm('table.export')) return;
+      if (!requirePerm('btnExportAll')) return;
       playTone('click');
       if (document.getElementById('exportAllType').value === 'accdb') await exportFullAccess();
       else await exportFullExcel();
@@ -5262,7 +5441,12 @@
       fitWatch.observe(document.getElementById(id), { childList: true, subtree: true }));
     fitWatch.observe(document.getElementById('appShell'), { attributes: true });
 
-    document.getElementById('btnPrint').onclick = () => { if (!requirePerm('table.print')) return; playTone('click'); openTablePrintPreview(); };
+    document.getElementById('btnPrint').onclick = () => { if (!requirePerm('table.print')) return;
+      playTone('click');
+      // نسخة EXE: مباشرة إلى عارض PDF الافتراضي (متصفح أو برنامج) بلا شاشة معاينة
+      if (window.electronExport && window.electronExport.openPdf) { applyPrintOrientation('portrait'); printViaPdf('portrait'); }
+      else openTablePrintPreview();
+    };
 
 
     // ================= علامة × لمسح خلية الإدخال =================
