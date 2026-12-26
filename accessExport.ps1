@@ -78,7 +78,10 @@ try {
       }
       $conn.BeginTrans() | Out-Null
       $sinceCommit = 0
+      $rowNum = 0
+      try {
       foreach ($row in $table.rows) {
+        $rowNum++
         for ($i = 0; $i -lt $table.columns.Count; $i++) {
           $v = $row[$i]
           if ($table.columns[$i].type -eq 'double') {
@@ -100,6 +103,11 @@ try {
         }
       }
       $conn.CommitTrans() | Out-Null
+      } catch {
+        $reason = $_.Exception.Message
+        try { $conn.RollbackTrans() | Out-Null } catch {}
+        throw ('[' + $table.name + '] #' + $rowNum + ': ' + $reason)
+      }
       [System.Runtime.InteropServices.Marshal]::ReleaseComObject($cmd) | Out-Null
     }
   }

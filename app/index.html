@@ -553,6 +553,10 @@
         border: none !important; background: transparent !important; text-align: center !important;
         color: #000 !important; white-space: nowrap;
       }
+      .table-card thead tr.print-title-row th.print-place { font-size: 20px !important; font-weight: 800 !important; padding: 0 0 2px !important; }
+      .table-card thead tr.print-title-row.print-empty { display: none !important; }
+      .table-card .print-by { display: block !important; padding: 0 6px; text-align: right; font-size: 13px; font-weight: 700; margin-top: 8px; color: #000; }
+      .table-card tr.dup-row td { box-shadow: none; }
       .table-card thead tr.print-title-row th.print-day-title { font-size: 19px !important; font-weight: 800 !important; padding: 0 0 2px !important; }
       .table-card thead tr.print-title-row th.print-day-date { font-size: 15px !important; font-weight: 700 !important; padding: 0 0 8px !important; }
       .table-card { box-shadow: none !important; border: none !important; background: #fff !important; padding: 0 !important; overflow: visible !important; }
@@ -603,6 +607,31 @@
 
     #supPrintArea { display: none; }
     .table-card thead tr.print-title-row { display: none; }
+    .print-by { display: none; }
+    .pp-place { text-align: center; font-size: 1.9cqw; font-weight: 800; color: #000; line-height: 1.35; }
+    .pp-portrait .pp-place { font-size: 2.7cqw; }
+    .pp-by { text-align: right; font-weight: 700; color: #000; margin-top: .6em; font-size: 1.2cqw; }
+    .pp-portrait .pp-by { font-size: 1.7cqw; }
+    /* تكرار المورد في اليوم نفسه */
+    @media screen {
+      .table-card tbody tr.dup-row td { background: color-mix(in srgb, var(--dup) 42%, transparent) !important; border-top: 2px solid var(--dup); border-bottom: 2px solid var(--dup); }
+    }
+    /* الحركة */
+    @media screen and (prefers-reduced-motion: no-preference) {
+      button, .day-tab, .month-tab, .perm-item { transition: transform .15s ease, box-shadow .2s ease, background-color .2s ease, border-color .2s ease, filter .2s ease; }
+      button:not(:disabled):hover, .perm-item:hover { transform: translateY(-2px); filter: brightness(1.07); }
+      button:not(:disabled):active { transform: scale(.95); }
+      .day-tab:hover, .month-tab:hover { transform: translateX(-3px); }
+      .app-header { animation: mlDrop .45s ease backwards; }
+      .side-tabs { animation: slideInRight .45s ease backwards; }
+      .day-header-card { animation: fadeInUp .4s ease backwards; }
+      .site-logo { animation: popIn .6s ease backwards; }
+      .modal-backdrop:not(.hidden) { animation: mlFade .2s ease; }
+      .modal-backdrop:not(.hidden) .modal { animation: popIn .28s ease; }
+      #recordsBody.rows-in tr { animation: fadeInUp .35s ease backwards; animation-delay: calc(var(--i, 0) * 45ms); }
+    }
+    @keyframes mlDrop { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: none; } }
+    @keyframes mlFade { from { opacity: 0; } to { opacity: 1; } }
     #inputCompany[readonly], #editCompany[readonly] { cursor: default; background: var(--bg-card); opacity: 0.95; }
     .confirm-backdrop { z-index: 99990; }
     .confirm-box { max-width: 440px; text-align: center; }
@@ -654,7 +683,7 @@
       .header-right, .header-left { display: contents; }
       #btnExit { grid-area: exit; justify-self: start; }
       .header-center { grid-area: title; display: flex; align-items: center; justify-content: center; gap: 12px; }
-      .site-logo { height: 56px; max-width: 110px; object-fit: contain; }
+      .site-logo { height: 112px; max-width: 220px; object-fit: contain; }
       .site-place { font-size: 16px; font-weight: 800; color: var(--accent); }
       .designer-tag { grid-area: brand; justify-self: end; }
       .header-right-controls { grid-area: tools; }
@@ -801,6 +830,7 @@
         <section class="table-card">
           <table>
             <thead>
+              <tr class="print-title-row"><th class="print-place" id="printPlace" colspan="10"></th></tr>
               <tr class="print-title-row"><th class="print-day-title" colspan="10">مواعيد الاستلام في يوم</th></tr>
               <tr class="print-title-row"><th class="print-day-date" id="printDayDate" colspan="10"></th></tr>
               <tr>
@@ -820,6 +850,8 @@
               <tr><td colspan="10" class="empty-state">لا توجد بيانات لعرضها في هذا اليوم.</td></tr>
             </tbody>
           </table>
+
+          <div id="printedBy" class="print-by"></div>
 
           <div class="footer-actions">
             <div id="daySummaryText" class="day-meta"></div>
@@ -1575,7 +1607,7 @@
 
     // ================= State =================
     let users = [
-      { username: 'MASTER', password: '121213', role: 'admin' }
+      { username: 'MASTER', password: '121213', role: 'admin', master: true }
     ];
     let currentUser = null;
     let appData = {};
@@ -1609,7 +1641,8 @@
       const editing = editingUserIndex !== null && users[editingUserIndex] ? users[editingUserIndex].username : null;
       const perming = permUserIdx !== null && users[permUserIdx] ? users[permUserIdx].username : null;
       users = JSON.parse(JSON.stringify(list));
-      if (!users.some(isMaster)) users.unshift({ username: 'MASTER', password: '121213', role: 'admin' });
+      markMaster();
+      if (!users.some(isMaster)) users.unshift({ username: 'MASTER', password: '121213', role: 'admin', master: true });
       const find = n => users.findIndex(u => eqUser(u.username, n));
       if (editing !== null) { editingUserIndex = find(editing); if (editingUserIndex < 0) resetUserForm(); }
       if (perming !== null) permUserIdx = find(perming);
@@ -1891,7 +1924,8 @@
       if (designer.siteLogo) logoEl.src = designer.siteLogo; else logoEl.removeAttribute('src');
       logoEl.classList.toggle('hidden', !designer.siteLogo);
       const printTitle = document.querySelector('.print-day-title');
-      if (printTitle) printTitle.textContent = 'مواعيد الاستلام في يوم' + (place ? ' — ' + place : '');
+      const printPlace = document.getElementById('printPlace');
+      if (printPlace) { printPlace.textContent = place; printPlace.parentElement.classList.toggle('print-empty', !place); }
     }
     let _designerSaveChain = Promise.resolve();
     function saveDesigner() {
@@ -1950,11 +1984,11 @@
 
     function renderDesignerSection() {
       const sec = document.getElementById('designerSection');
-      const isAdmin = currentUser && currentUser.role === 'admin';
+      const isAdmin = isMaster(currentUser);
       sec.classList.toggle('hidden', !isAdmin);
       if (!isAdmin) { sec.innerHTML = ''; return; }
       sec.innerHTML = `
-        <h4>المصمم (يظهر للمسؤول فقط)</h4>
+        <h4>المصمم (يظهر للمسؤول الافتراضي فقط)</h4>
         <div class="ap-grid">
           <div class="ap-field">
             <label>اسم المصمم بالكامل</label>
@@ -1978,14 +2012,14 @@
             </div>
           </div>
         </div>`;
-      document.getElementById('dsName').addEventListener('input', e => { if (!requireAdmin()) { e.target.value = designer.name; return; } designer.name = e.target.value; saveDesigner(); });
-      document.getElementById('dsColor').addEventListener('input', e => { if (!requireAdmin()) return; designer.color = e.target.value; saveDesigner(); });
-      sec.querySelector('[data-ap-key="designer-font"]').addEventListener('change', e => { if (!requireAdmin()) return; designer.font = e.target.value; saveDesigner(); });
-      document.getElementById('dsLogoBtn').onclick = () => { if (requireAdmin()) document.getElementById('dsLogoFile').click(); };
+      document.getElementById('dsName').addEventListener('input', e => { if (!requireMaster()) { e.target.value = designer.name; return; } designer.name = e.target.value; saveDesigner(); });
+      document.getElementById('dsColor').addEventListener('input', e => { if (!requireMaster()) return; designer.color = e.target.value; saveDesigner(); });
+      sec.querySelector('[data-ap-key="designer-font"]').addEventListener('change', e => { if (!requireMaster()) return; designer.font = e.target.value; saveDesigner(); });
+      document.getElementById('dsLogoBtn').onclick = () => { if (requireMaster()) document.getElementById('dsLogoFile').click(); };
       const rm = document.getElementById('dsLogoRemove');
-      if (rm) rm.onclick = () => { if (!requireAdmin()) return; designer.logo = ''; saveDesigner(); renderDesignerSection(); };
+      if (rm) rm.onclick = () => { if (!requireMaster()) return; designer.logo = ''; saveDesigner(); renderDesignerSection(); };
       document.getElementById('dsLogoFile').addEventListener('change', e => {
-        if (!requireAdmin()) { e.target.value = ''; return; }
+        if (!requireMaster()) { e.target.value = ''; return; }
         const f = e.target.files[0];
         if (!f) return;
         const reader = new FileReader();
@@ -4265,14 +4299,16 @@
       if (added.requests) await kvSave('requests', requests);
       if (!currentUser || currentUser.role !== 'admin') return added;
       if (designerIn && typeof designerIn === 'object') {
-        designer = Object.assign({}, designer, designerIn);
+        const incoming = Object.assign({}, designerIn);
+        if (!isMaster(currentUser)) { delete incoming.name; delete incoming.logo; delete incoming.siteLogo; }
+        designer = Object.assign({}, designer, incoming);
         await secureSet('ml_designer', designer);
         applyDesigner();
         added.settings = true;
       }
       const list = usersEnc ? await decryptUsers(usersEnc) : null;
       (list || []).forEach(u => {
-        if (!u || !u.username || !u.password || isMaster(u) || users.some(x => eqUser(x.username, u.username))) return;
+        if (!u || !u.username || !u.password || isMaster(u) || u.master || eqUser(u.username, 'master') || users.some(x => eqUser(x.username, u.username))) return;
         users.push(u);
         added.users++;
       });
@@ -4469,6 +4505,16 @@
       }
     }
 
+    // كل مورد مكرر يأخذ لوناً خاصاً (الأول برتقالي) حتى تبقى له نسخة واحدة
+    const DUP_COLORS = ['#f97316', '#a855f7', '#06b6d4', '#ec4899', '#84cc16', '#3b82f6', '#eab308', '#14b8a6'];
+    function duplicateColors(list) {
+      const count = new Map();
+      list.forEach(it => count.set(String(it.supplier), (count.get(String(it.supplier)) || 0) + 1));
+      const colors = new Map();
+      count.forEach((n, num) => { if (n > 1) colors.set(num, DUP_COLORS[colors.size % DUP_COLORS.length]); });
+      return colors;
+    }
+
     function renderTable() {
       const tbody = document.getElementById('recordsBody');
       const title = document.getElementById('currentDayTitle');
@@ -4495,6 +4541,15 @@
       }
 
       tbody.innerHTML = '';
+      tbody.classList.toggle('rows-in', tbody.dataset.day !== key);
+      if (tbody.dataset.day !== key) {
+        tbody.dataset.day = key;
+        clearTimeout(tbody._anim);
+        tbody._anim = setTimeout(() => tbody.classList.remove('rows-in'), 1500);
+      } else {
+        tbody.classList.remove('rows-in');
+      }
+      const dupColors = duplicateColors(list);
       let totalOrders = 0;
       list.forEach((item, index) => {
         totalOrders += Number(item.orders || 0);
@@ -4503,6 +4558,9 @@
         else if (item.status === 'not_received') tr.className = 'status-not-received';
         else if (item.status === 'postponed') tr.className = 'status-postponed';
         tr.dataset.status = item.status || '';
+        tr.style.setProperty('--i', Math.min(index, 20));
+        const dup = dupColors.get(String(item.supplier));
+        if (dup) { tr.classList.add('dup-row'); tr.style.setProperty('--dup', dup); tr.title = 'شركة مكررة في هذا اليوم'; }
         const note = noteFor(item.supplier, key);
         const displayNote = note || String(item.requiredFrom || '').trim();
 
@@ -4816,7 +4874,7 @@
             <div class="row-actions">
               ${u.role !== 'admin' ? `<button type="button" class="btn-warning" onclick="openPerms(${idx})">🔐 الصلاحيات</button>` : ''}
               <button type="button" class="btn-ghost" onclick="editUser(${idx})">تعديل</button>
-              ${u.username.toLowerCase() !== 'master' ? `<button type="button" class="btn-danger" onclick="deleteUser(${idx})">حذف</button>` : ''}
+              ${!isMaster(u) ? `<button type="button" class="btn-danger" onclick="deleteUser(${idx})">حذف</button>` : ''}
             </div>
           </td>`;
         tbody.appendChild(tr);
@@ -4827,7 +4885,7 @@
       if (!requireAdmin()) return;
       const u = users[idx];
       if (!u || !canSeeUser(u)) return;
-      document.getElementById('uName').readOnly = isMaster(u);
+      document.getElementById('uName').readOnly = false;
       document.getElementById('uRole').disabled = isMaster(u);
       document.getElementById('uName').value = u.username;
       // لا تُملأ كلمة المرور الحالية ولا تُعرض: فارغ = إبقاء الحالية.
@@ -4845,7 +4903,7 @@
 
     window.deleteUser = async (idx) => {
       if (!requireAdmin()) return;
-      if (!users[idx] || users[idx].username.toLowerCase() === 'master') { denyPerm(); return; }
+      if (!users[idx] || isMaster(users[idx])) { denyPerm(); return; }
       if (!(await appConfirm('حذف هذا المستخدم؟'))) return;
       if (users[idx] === currentUser) { showToast('لا يمكنك حذف المستخدم الحالي', 'error'); return; }
       users.splice(idx, 1);
@@ -4871,7 +4929,7 @@
 
       if (editingUserIndex !== null) {
         if (!canSeeUser(users[editingUserIndex])) return;
-        if (isMaster(users[editingUserIndex]) && (!eqUser(username, 'master') || role !== 'admin')) return;
+        if (isMaster(users[editingUserIndex]) && role !== 'admin') return;
         const password = enteredPassword || users[editingUserIndex].password;
         renameCreator(users[editingUserIndex].username, username);
         Object.assign(users[editingUserIndex], { username, password, role });
@@ -4906,24 +4964,25 @@
       const img = document.getElementById('siteLogoPreview');
       if (designer.siteLogo) img.src = designer.siteLogo;
       img.classList.toggle('hidden', !designer.siteLogo);
-      document.getElementById('siteLogoRemove').classList.toggle('hidden', !designer.siteLogo);
+      document.getElementById('siteLogoRemove').classList.toggle('hidden', !designer.siteLogo || !isMaster(currentUser));
+      document.getElementById('siteLogoBtn').classList.toggle('hidden', !isMaster(currentUser));
     }
     document.getElementById('sitePlaceInput').addEventListener('change', e => {
       if (!requireAdmin()) return;
       designer.place = e.target.value.trim();
       saveDesigner();
     });
-    document.getElementById('siteLogoBtn').onclick = () => { if (requireAdmin()) document.getElementById('siteLogoFile').click(); };
-    document.getElementById('siteLogoRemove').onclick = () => { if (!requireAdmin()) return; delete designer.siteLogo; saveDesigner(); renderSiteSection(); };
+    document.getElementById('siteLogoBtn').onclick = () => { if (requireMaster()) document.getElementById('siteLogoFile').click(); };
+    document.getElementById('siteLogoRemove').onclick = () => { if (!requireMaster()) return; delete designer.siteLogo; saveDesigner(); renderSiteSection(); };
     document.getElementById('siteLogoFile').addEventListener('change', e => {
       const f = e.target.files[0];
       e.target.value = '';
-      if (!f || !requireAdmin()) return;
+      if (!f || !requireMaster()) return;
       const reader = new FileReader();
       reader.onload = () => {
         const img = new Image();
         img.onload = () => {
-          const ratio = Math.min(1, 160 / Math.max(img.width, img.height));
+          const ratio = Math.min(1, 320 / Math.max(img.width, img.height));
           const c = document.createElement('canvas');
           c.width = Math.max(1, Math.round(img.width * ratio));
           c.height = Math.max(1, Math.round(img.height * ratio));
@@ -5000,8 +5059,8 @@
         { k: 'row.received', l: 'مربع «تم الاستلام»', d: true },
         { k: 'row.notReceived', l: 'مربع «لم يتم الاستلام»', d: true },
         { k: 'row.postponed', l: 'مربع «تم ترحيله» وتاريخ الترحيل', d: true },
-        { k: 'row.edit', l: 'زر تعديل الشركة', d: true },
-        { k: 'row.delete', l: 'زر حذف الشركة', d: true },
+        { k: 'row.edit', l: 'زر تعديل الموعد', d: true },
+        { k: 'row.delete', l: 'زر حذف الموعد', d: true },
         { k: 'table.print', l: 'زر طباعة الجدول', d: true },
         { k: 'table.export', l: 'زر حفظ نسخة Excel', d: true },
         { k: 'table.exportAccess', l: 'زر حفظ نسخة Access', d: true }
@@ -5025,7 +5084,16 @@
       if (user && user.perms && Object.prototype.hasOwnProperty.call(user.perms, k)) return !!user.perms[k];
       return !!PERM_DEFAULTS[k];
     }
-    function isMaster(u) { return !!u && String(u.username).toLowerCase() === 'master'; }
+    // المسؤول الافتراضي يُعرف بعلامة ثابتة فيبقى هو نفسه حتى لو تغيّر اسمه
+    function isMaster(u) {
+      return !!u && (u.master === true || (String(u.username).toLowerCase() === 'master' && !users.some(x => x.master)));
+    }
+    function markMaster() {
+      if (users.some(u => u.master)) return;
+      const m = users.find(u => String(u.username).toLowerCase() === 'master');
+      if (m) m.master = true;
+    }
+    function requireMaster() { if (isMaster(currentUser)) return true; denyPerm(); return false; }
     // حساب المسؤول الافتراضي لا يراه ولا يعدّله إلا هو
     function canSeeUser(u) { return !isMaster(u) || isMaster(currentUser); }
     function hasPerm(k) {
@@ -5696,10 +5764,12 @@
     // تظهر في طباعة الجدول كل الصفوف: المستلم وغير المستلم والمرحَّل وبلا
     // حالة، وتاريخ الترحيل أسفل مربع «تم ترحيله». كل النصوص بحجم واحد
     // متناسق داخل خلاياها بهامش عن الحواف، واسم الشركة سطر واحد كامل.
+    function printedByText() { return currentUser ? 'طبع بواسطة: ' + currentUser.username : ''; }
     function preparePrint() {
       const portrait = document.body.classList.contains('print-portrait');
       const pd = document.getElementById('printDayDate');
       if (pd) pd.textContent = printDayDateText();
+      document.getElementById('printedBy').textContent = printedByText();
       let n = 0;
       const visible = [];
       document.querySelectorAll('#recordsBody tr').forEach(tr => {
@@ -5876,6 +5946,8 @@
       const clone = tr.cloneNode(true);
       clone.classList.remove('print-hide', 'status-received', 'status-not-received', 'status-postponed');
       clone.removeAttribute('data-status');
+      clone.classList.remove('dup-row');
+      clone.removeAttribute('style');
       if (clone.children.length > 9) clone.removeChild(clone.children[9]); // عمود الإجراءات
       clone.querySelectorAll('.clear-cell-btn, .eye-toggle-btn, button').forEach(b => b.remove());
       clone.querySelectorAll('input, textarea, select').forEach(inp => {
@@ -5924,13 +5996,19 @@
           const made = makeRows(portrait);
           paginatePreview(pagesEl, portrait, () => ({
             // العنوان والتاريخ في وسط أعلى كل صفحة، ثم المواعيد
-            titleHtml: '<h2 class="pp-day-title">مواعيد الاستلام في يوم</h2>' +
+            titleHtml: (designer.place ? '<div class="pp-place">' + escapeHtml(designer.place) + '</div>' : '') +
+              '<h2 class="pp-day-title">مواعيد الاستلام في يوم</h2>' +
               '<div class="pp-day-date">' + escapeHtml(dateText) + '</div>',
             tableClass: 'pp-main',
             tableStyle: made.tableStyle,
             colgroupHtml: made.colgroup,
             theadHtml: theadRow.outerHTML
           }), made.rows);
+          const by = document.createElement('div');
+          by.className = 'pp-by';
+          by.textContent = printedByText();
+          const last = pagesEl.querySelector('.pp-page:last-child .pp-content');
+          if (last) last.appendChild(by);
         },
         onPrint: orientation => printViaPdf(orientation)
       });
@@ -6156,6 +6234,7 @@
       try {
         const u = await secureGet('ml_users');
         if (Array.isArray(u) && u.length) users = u;
+        markMaster();
         const d = await secureGet('ml_designer');
         if (d && typeof d === 'object') designer = Object.assign({}, designer, d);
         if (storageBroken) { blockLogin(); return; }
