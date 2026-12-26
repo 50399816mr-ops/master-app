@@ -32,6 +32,8 @@
       if (eq(lv, rv)) out[f] = rv;
       else if (b && eq(lv, bv)) out[f] = rv;
       else if (b && eq(rv, bv)) out[f] = lv;
+      // العلامة التلقائية «لم يتم الاستلام» لا تتغلب على علامة وضعها مستخدم
+      else if (f === 'status' && b && !bv && lv && rv && (lv === 'not_received' || rv === 'not_received')) out[f] = lv === 'not_received' ? rv : lv;
       else { clash = true; out[f] = prefer === 'local' ? lv : rv; }
     });
     if (clash) onConflict();

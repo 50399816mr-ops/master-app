@@ -419,8 +419,8 @@
 
     /* Toasts */
     .toast-container {
-      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
-      display: flex; flex-direction: column; align-items: center; gap: 12px;
+      position: fixed; left: 16px; bottom: 16px;
+      display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
       z-index: 99999; pointer-events: none;
     }
     .toast {
@@ -553,7 +553,7 @@
         border: none !important; background: transparent !important; text-align: center !important;
         color: #000 !important; white-space: nowrap;
       }
-      .table-card thead tr.print-title-row th.print-place { font-size: 20px !important; font-weight: 800 !important; padding: 0 0 2px !important; }
+      .table-card thead tr.print-title-row th.print-place { font-size: 20px !important; font-weight: 800 !important; padding: 0 0 10px !important; }
       .table-card thead tr.print-title-row.print-empty { display: none !important; }
       .table-card .print-by { display: block !important; padding: 0 6px; text-align: right; font-size: 13px; font-weight: 700; margin-top: 8px; color: #000; }
       .table-card tr.dup-row td { box-shadow: none; }
@@ -612,9 +612,19 @@
     .pp-portrait .pp-place { font-size: 2.7cqw; }
     .pp-by { text-align: right; font-weight: 700; color: #000; margin-top: .6em; font-size: 1.2cqw; }
     .pp-portrait .pp-by { font-size: 1.7cqw; }
+    /* ألوان حالة الموعد (داخل البرنامج فقط) */
+    @media screen {
+      .table-card tbody tr.status-received td { background: #16a34a !important; color: #fff; }
+      .table-card tbody tr.status-not-received td { background: #dc2626 !important; color: #fff; }
+      .table-card tbody tr.status-postponed td { background: #facc15 !important; color: #111; }
+      .table-card tbody tr[class*="status-"] td :is(.creator-tag, .req-note-display, .btn-ghost) { background: #fff !important; color: #111 !important; }
+      .table-card tbody tr[class*="status-"] td .btn-danger { border: 2px solid #fff; }
+    }
     /* تكرار المورد في اليوم نفسه */
     @media screen {
-      .table-card tbody tr.dup-row td { background: color-mix(in srgb, var(--dup) 42%, transparent) !important; border-top: 2px solid var(--dup); border-bottom: 2px solid var(--dup); }
+      .table-card tbody tr.dup-row td { box-shadow: inset 0 4px 0 var(--dup), inset 0 -4px 0 var(--dup); }
+      .table-card tbody tr.dup-row td:first-child { box-shadow: inset 0 4px 0 var(--dup), inset 0 -4px 0 var(--dup), inset -5px 0 0 var(--dup); }
+      .table-card tbody tr.dup-row td:last-child { box-shadow: inset 0 4px 0 var(--dup), inset 0 -4px 0 var(--dup), inset 5px 0 0 var(--dup); }
     }
     /* الحركة */
     @media screen and (prefers-reduced-motion: no-preference) {
@@ -679,16 +689,17 @@
     }
     /* ملاءمة الشاشة */
     @media screen {
-      .app-header { grid-template-columns: 1fr auto 1fr; grid-template-areas: "exit title brand" "tools tools tools" "status actions actions"; padding: 8px 14px; gap: 6px 10px; }
-      .header-right, .header-left { display: contents; }
-      #btnExit { grid-area: exit; justify-self: start; }
-      .header-center { grid-area: title; display: flex; align-items: center; justify-content: center; gap: 12px; }
-      .site-logo { height: 112px; max-width: 220px; object-fit: contain; }
-      .site-place { font-size: 16px; font-weight: 800; color: var(--accent); }
-      .designer-tag { grid-area: brand; justify-self: end; }
-      .header-right-controls { grid-area: tools; }
-      #boundExcelStatus { grid-area: status; align-self: center; }
-      .header-left-actions { grid-area: actions; justify-self: end; }
+      .app-header { grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); grid-template-areas: "right title left"; padding: 8px 14px; gap: 12px; align-items: start; }
+      .header-right { grid-area: right; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+      .header-left { grid-area: left; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; min-width: 0; }
+      .header-right-controls, .header-left-actions, .header-io { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+      .header-left-actions, .header-io { justify-content: flex-end; }
+      .app-header button, .app-header select, .app-header .user-header-badge { font-size: clamp(11px, 1vw, 14px); padding: 6px clamp(6px, .8vw, 12px); }
+      .header-center { grid-area: title; display: flex; align-items: center; justify-content: center; gap: 14px; }
+      .header-center h1 { font-size: clamp(17px, 1.8vw, 26px); }
+      .site-logo { height: clamp(70px, 14vh, 112px); max-width: 16vw; object-fit: contain; }
+      .site-place { font-size: clamp(13px, 1.25vw, 18px); font-weight: 800; color: var(--accent); margin-bottom: 14px; }
+      #boundExcelStatus { max-width: 100%; }
       .side-tabs { width: 290px; min-width: 290px; align-self: stretch; padding: 8px; gap: 8px; }
       .months-col { width: 92px; }
       .months-list { overflow: hidden; gap: 3px; }
@@ -748,14 +759,6 @@
           <button id="btnSuppliers" class="btn-ghost hidden" title="إدارة الموردين">🏭 الموردين</button>
           <button id="btnBindExcel" class="btn-ghost" title="اختيار مكان حفظ ملف Excel يتم تحديثه تلقائيًا مع كل تغيير">📁 حفظ Excel تلقائي</button>
           <button id="btnServerMode" class="btn-ghost" title="العمل على ملف Excel واحد على سيرفر الشبكة المحلية مع بقية الأجهزة">🌐 وضع الخادم</button>
-          <button id="btnImportExcelAll" class="btn-ghost" title="استيراد بيانات المواعيد والموردين من ملف Excel أو Access">📥 استيراد من ملف Excel أو Access</button>
-          <span id="exportAllBox" style="display:inline-flex; gap:6px; align-items:center;">
-            <select id="exportAllType" title="نوع ملف التصدير" style="padding:8px 6px;">
-              <option value="xlsx">Excel</option>
-              <option value="accdb">Access</option>
-            </select>
-            <button id="btnExportAll" class="btn-ghost" title="تصدير نسخة شاملة من البيانات (Excel أو Access)">📤 تصدير</button>
-          </span>
           <input type="file" id="importExcelAllFile" accept=".xlsx,.xls,.xlsm,.accdb,.mdb" class="hidden" />
         </div>
         <div id="boundExcelStatus" class="file-status hidden" style="margin-top:0;"></div>
@@ -771,13 +774,23 @@
 
       <div class="header-left">
         <div class="designer-tag" id="designerTag">تصميم : MASTER LEADER</div>
+        <span id="currentUserBadge" class="user-header-badge"></span>
         <div class="header-left-actions" style="align-items: center;">
-          <span id="currentUserBadge" class="user-header-badge"></span>
           <button id="btnThemeToggle" class="btn-ghost" title="تبديل الوضع الليلي / النهاري">☀️ الوضع النهاري</button>
           <button id="btnAppearance" class="btn-ghost" title="ألوان وخطوط التطبيق">🎨 الألوان</button>
           <button id="btnReport" class="btn-ghost">📊 تقرير</button>
           <button id="btnSettings" class="btn-ghost">⚙️ الإعدادات</button>
           <button id="btnEditOwnUser" class="btn-ghost hidden">👤 تعديل بيانات المستخدم</button>
+        </div>
+        <div class="header-io">
+          <button id="btnImportExcelAll" class="btn-ghost" title="استيراد بيانات المواعيد والموردين من ملف Excel أو Access">📥 استيراد Excel / Access</button>
+          <span id="exportAllBox" style="display:inline-flex; gap:6px; align-items:center;">
+            <select id="exportAllType" title="نوع ملف التصدير" style="padding:8px 6px;">
+              <option value="xlsx">Excel</option>
+              <option value="accdb">Access</option>
+            </select>
+            <button id="btnExportAll" class="btn-ghost" title="تصدير نسخة شاملة من البيانات (Excel أو Access)">📤 تصدير</button>
+          </span>
         </div>
       </div>
     </header>
@@ -839,7 +852,7 @@
                 <th>اسم الشركة</th>
                 <th>أضيف بواسطة</th>
                 <th>عدد الطلبات</th>
-                <th>مطلوب لدى</th>
+                <th>مطلوب</th>
                 <th>تم الاستلام</th>
                 <th>لم يتم الاستلام</th>
                 <th>تم ترحيله</th>
@@ -988,7 +1001,10 @@
     <div class="modal modal-report">
       <div class="modal-header">
         <h3>📊 تقرير الاستلامات</h3>
-        <button class="btn-ghost" onclick="closeModal('reportModal')">إغلاق ✖</button>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn-primary" id="btnPrintReport">🖨️ طباعة</button>
+          <button class="btn-ghost" onclick="closeModal('reportModal')">إغلاق ✖</button>
+        </div>
       </div>
       <div class="report-filters">
         <div class="field-group" style="flex:1; min-width:140px;">
@@ -1040,20 +1056,36 @@
         </div>
       </div>
 
-      <div id="siteSection" style="margin-bottom: 20px;">
-        <h4 style="margin-bottom: 10px;">بيانات المكان (للمسؤول فقط)</h4>
-        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+      <div id="siteSection" style="margin-bottom: 20px; display:flex; gap:10px; flex-wrap:wrap;">
+        <button type="button" class="btn-primary" id="btnOpenSite">🏢 بيانات المكان</button>
+        <button type="button" class="btn-success" id="btnOpenUsers">👥 إدارة المستخدمين</button>
+      </div>
+      <div id="nonAdminNote" class="empty-state hidden">
+        قسم إضافة وتعديل المستخدمين متاح للمسؤول (Admin) فقط.
+      </div>
+    </div>
+  </div>
+
+  <div id="siteModal" class="modal-backdrop hidden" style="z-index:5100;">
+    <div class="modal" style="max-width:520px;">
+      <div class="modal-header"><h3>🏢 بيانات المكان</h3><button type="button" class="btn-ghost" onclick="closeModal('siteModal')">إغلاق ✖</button></div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
           <input type="text" id="sitePlaceInput" placeholder="اسم المكان — يظهر أعلى عنوان البرنامج" maxlength="80" style="flex:1; min-width:240px;" />
           <img id="siteLogoPreview" class="logo-preview hidden" alt="" />
           <button type="button" class="btn-ghost" id="siteLogoBtn">🖼️ اختيار صورة / لوجو</button>
           <button type="button" class="btn-danger hidden" id="siteLogoRemove">حذف الصورة</button>
           <input type="file" id="siteLogoFile" accept="image/*" class="hidden" />
-        </div>
       </div>
+      <button type="button" class="btn-primary" id="btnSiteOk" style="width:100%; margin-top:14px;">✔ موافق</button>
+    </div>
+  </div>
 
+  <div id="usersModal" class="modal-backdrop hidden" style="z-index:5100;">
+    <div class="modal modal-settings">
+      <div class="modal-header"><h3>👥 إدارة المستخدمين</h3><button type="button" class="btn-ghost" onclick="closeModal('usersModal')">إغلاق ✖</button></div>
       <div id="adminUsersSection">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom: 10px;">
-          <h4 style="margin:0;">إدارة المستخدمين (للمسؤول فقط)</h4>
+          <h4 style="margin:0;">المستخدمون (للمسؤول فقط)</h4>
           <button type="button" id="btnTogglePasswordsShow" class="btn-ghost" aria-pressed="false" title="للمسؤول فقط: إظهار كلمات مرور المستخدمين في الجدول أو إخفاؤها">👁️ إظهار كلمات المرور</button>
         </div>
         <form id="userForm" style="display:grid; grid-template-columns: 1fr 1.2fr 1fr auto; gap:8px; margin-bottom:6px; align-items: center;">
@@ -1082,9 +1114,6 @@
             <tbody id="usersTableBody"></tbody>
           </table>
         </div>
-      </div>
-      <div id="nonAdminNote" class="empty-state hidden">
-        قسم إضافة وتعديل المستخدمين متاح للمسؤول (Admin) فقط.
       </div>
     </div>
   </div>
@@ -1349,7 +1378,7 @@
         el.style.opacity = '0';
         el.style.transform = 'scale(0.92)';
         setTimeout(() => el.remove(), 250);
-      }, type === 'error' ? Math.max(8000, msg.length * 60) : type === 'warning' ? Math.max(6000, msg.length * 50) : (msg.length > 60 ? 4500 : 2500));
+      }, 3000);
     }
 
     // ================= نافذة تأكيد داخلية =================
@@ -1652,7 +1681,7 @@
       if (!me) { location.reload(); return; } // حُذف هذا الحساب من جهاز آخر
       currentUser = me;
       applyRoleHeaderUI();
-      if (!document.getElementById('settingsModal').classList.contains('hidden') && me.role === 'admin') renderUsersTable();
+      if (!document.getElementById('usersModal').classList.contains('hidden') && me.role === 'admin') renderUsersTable();
     }
     const saveSuppliers = async () => { await kvSave('suppliers', suppliers); await markExcelDirty(true); await syncBoundExcelFile(); };
     const saveRequests = async () => { await kvSave('requests', requests); await markExcelDirty(true); await syncBoundExcelFile(); };
@@ -2236,7 +2265,6 @@
       }
       rqResults.innerHTML = rqList.map(s => {
         const act = activeRequest(s.number);
-        const wasRemoved = !act && requests.some(r => r.supplier === s.number);
         const canMark = hasPerm('req.mark');
         const dis = canMark ? '' : 'disabled';
         return `
@@ -2245,8 +2273,6 @@
               <div class="sup-info"><span class="sup-num">${s.number}</span><span class="sup-name">${escapeHtml(s.name)}</span></div>
               <div class="sup-flags">
                 <label><input type="checkbox" class="checkbox-lg chk-req" ${act ? 'checked' : ''} ${dis} /> مطلوب</label>
-                <label><input type="checkbox" class="checkbox-lg chk-not" ${wasRemoved ? 'checked' : ''} ${dis} /> غير مطلوب</label>
-                ${hasPerm('req.edit') ? '<button type="button" class="btn-ghost btn-sup-edit">✏️ تعديل</button>' : ''}
               </div>
             </div>
             ${act ? `<div class="sup-note-wrap"><textarea class="note-input" rows="${Math.max(2, String(act.note || '').split('\n').length)}" placeholder="اكتب الملاحظة هنا (تظهر باللون الأحمر) — Enter لسطر جديد" ${canMark ? '' : 'readonly'}>${escapeHtml(act.note)}</textarea></div>` : ''}
@@ -2294,9 +2320,6 @@
         const inp = rqResults.querySelector(`.sup-card[data-num="${num}"] .note-input`);
         if (inp) inp.focus();
         playTone(e.target.checked ? 'success' : 'delete');
-      } else if (e.target.classList.contains('chk-not')) {
-        if (e.target.checked) { setRequested(num, false); playTone('delete'); }
-        renderRqResults();
       }
     });
     // نمو مربع الملاحظة مع عدد الأسطر أثناء الكتابة
@@ -2313,10 +2336,6 @@
       const num = e.target.closest('.sup-card').dataset.num;
       const act = activeRequest(num);
       if (act) { act.note = e.target.value; saveRequestsDebounced(); renderTable(); }
-    });
-    rqResults.addEventListener('click', e => {
-      const b = e.target.closest('.btn-sup-edit');
-      if (b) openSupEdit(b.closest('.sup-card').dataset.num);
     });
 
     document.getElementById('btnRequired').onclick = () => {
@@ -4506,7 +4525,7 @@
     }
 
     // كل مورد مكرر يأخذ لوناً خاصاً (الأول برتقالي) حتى تبقى له نسخة واحدة
-    const DUP_COLORS = ['#f97316', '#a855f7', '#06b6d4', '#ec4899', '#84cc16', '#3b82f6', '#eab308', '#14b8a6'];
+    const DUP_COLORS = ['#f97316', '#9333ea', '#06b6d4', '#ec4899', '#2563eb', '#92400e', '#0f172a', '#84cc16'];
     function duplicateColors(list) {
       const count = new Map();
       list.forEach(it => count.set(String(it.supplier), (count.get(String(it.supplier)) || 0) + 1));
@@ -4700,6 +4719,31 @@
       return true;
     }
 
+    // موعد من يوم سابق بلا أي علامة يُعد «لم يتم الاستلام»
+    function markMissed() {
+      const now = todayKey();
+      let changed = false;
+      Object.keys(appData || {}).forEach(key => {
+        if (key >= now) return;
+        (appData[key] || []).forEach(it => { if (!it.status) { it.status = 'not_received'; changed = true; } });
+      });
+      return changed;
+    }
+    let markingMissed = false;
+    async function runMarkMissed() {
+      if (!currentUser || markingMissed) return;
+      markingMissed = true;
+      try {
+        await excelBootPromise;
+        if (!currentUser || !markMissed()) return;
+        await saveData(true);
+        renderDays();
+        renderTable();
+      } catch (e) { console.error(e); }
+      finally { markingMissed = false; }
+    }
+    setInterval(runMarkMissed, 20000);
+
     window.setStatus = async (key, id, status, checked) => {
       const pm = { received: 'row.received', not_received: 'row.notReceived', postponed: 'row.postponed' }[status];
       if (pm && !hasPerm(pm)) { denyPerm(); renderTable(); return; }
@@ -4818,6 +4862,38 @@
       updateReport();
       document.getElementById('reportModal').classList.remove('hidden');
     };
+    document.getElementById('btnPrintReport').onclick = async () => {
+      if (!requirePerm('btnReport')) return;
+      updateReport();
+      const sel = id => { const e = document.getElementById(id); return e.options[e.selectedIndex] ? e.options[e.selectedIndex].text : ''; };
+      const val = id => escapeHtml(document.getElementById(id).textContent);
+      const area = document.getElementById('supPrintArea');
+      area.innerHTML = (designer.place ? '<h2>' + escapeHtml(designer.place) + '</h2>' : '') +
+        '<h2>تقرير الاستلامات</h2>' +
+        '<div class="sp-meta">العام: ' + escapeHtml(sel('reportYear')) + ' — الشهر: ' + escapeHtml(sel('reportMonth')) + '</div>' +
+        '<table><tbody>' +
+        [['عدد الشركات المسجلة', 'repCompanies'], ['إجمالي عدد الطلبات', 'repTotalOrders'],
+         ['الطلبات التي تم استلامها', 'repReceivedOrders'], ['الطلبات التي لم يتم استلامها', 'repNotReceivedOrders']]
+          .map(r => '<tr><td>' + r[0] + '</td><td>' + val(r[1]) + '</td></tr>').join('') +
+        '</tbody></table><div style="text-align:right; font-weight:700; margin-top:10px;">' + escapeHtml(printedByText()) + '</div>';
+      applyPrintOrientation('portrait');
+      document.body.classList.add('printing-suppliers');
+      const cleanup = () => {
+        clearPrintOrientation();
+        document.body.classList.remove('printing-suppliers');
+        area.innerHTML = '';
+        window.removeEventListener('afterprint', cleanup);
+      };
+      if (window.electronExport && window.electronExport.openPdf) {
+        try {
+          const res = await window.electronExport.openPdf({ landscape: false });
+          if (!res || !res.ok) showToast('تعذّر فتح ملف الطباعة', 'error');
+        } finally { cleanup(); }
+      } else {
+        window.addEventListener('afterprint', cleanup);
+        window.print();
+      }
+    };
     document.getElementById('reportYear').onchange = updateReport;
     document.getElementById('reportMonth').onchange = updateReport;
 
@@ -4826,6 +4902,15 @@
     // «إظهار/إخفاء كلمات المرور» يبدّل العرض فوراً؛ الاختيار للجلسة الحالية
     // فقط ولا يُحفظ أبداً، ويعود مخفياً عند إغلاق الشاشة أو تسجيل الخروج.
     let showUserPasswords = false;
+    const shownPasswords = new Set(); // مستخدمون أُظهرت كلمة مرور كل منهم منفردة
+    window.toggleOnePassword = (idx) => {
+      if (!requireAdmin()) return;
+      const u = users[idx];
+      if (!u || !canSeeUser(u)) return;
+      if (!shownPasswords.delete(u)) shownPasswords.add(u);
+      renderUsersTable();
+      playTone('click');
+    };
     function syncPasswordsToggleBtn() {
       const btn = document.getElementById('btnTogglePasswordsShow');
       if (!btn) return;
@@ -4833,14 +4918,16 @@
       btn.setAttribute('aria-pressed', showUserPasswords ? 'true' : 'false');
     }
     function hideUserPasswords() {
-      const wasShown = showUserPasswords;
+      const wasShown = showUserPasswords || shownPasswords.size > 0;
       showUserPasswords = false;
+      shownPasswords.clear();
       syncPasswordsToggleBtn();
       if (wasShown && currentUser && currentUser.role === 'admin') renderUsersTable();
     }
     window.toggleUserPasswordsShow = () => {
       if (!requireAdmin()) { showUserPasswords = false; syncPasswordsToggleBtn(); return; }
       showUserPasswords = !showUserPasswords;
+      shownPasswords.clear();
       syncPasswordsToggleBtn();
       renderUsersTable();
       playTone('click');
@@ -4868,7 +4955,8 @@
         const tr = document.createElement('tr');
         tr.innerHTML = `
           <td>${escapeHtml(u.username)}</td>
-          <td dir="ltr">${(showUserPasswords && currentUser && currentUser.role === 'admin') ? escapeHtml(u.password) : '••••••••'}</td>
+          <td><span dir="ltr">${((showUserPasswords || shownPasswords.has(u)) && currentUser && currentUser.role === 'admin') ? escapeHtml(u.password) : '••••••••'}</span>
+            <button type="button" class="btn-ghost" onclick="toggleOnePassword(${idx})" title="إظهار أو إخفاء كلمة مرور هذا المستخدم">👁️</button></td>
           <td>${u.role === 'admin' ? 'مسؤول' : 'مستخدم'}</td>
           <td>
             <div class="row-actions">
@@ -4952,11 +5040,9 @@
       hideUserPasswords();
       resetUserForm();
       const isAdmin = currentUser && currentUser.role === 'admin';
-      document.getElementById('adminUsersSection').classList.toggle('hidden', !isAdmin);
       document.getElementById('siteSection').classList.toggle('hidden', !isAdmin);
       renderSiteSection();
       document.getElementById('nonAdminNote').classList.toggle('hidden', isAdmin);
-      if (isAdmin) renderUsersTable();
       document.getElementById('settingsModal').classList.remove('hidden');
     };
     function renderSiteSection() {
@@ -4967,11 +5053,27 @@
       document.getElementById('siteLogoRemove').classList.toggle('hidden', !designer.siteLogo || !isMaster(currentUser));
       document.getElementById('siteLogoBtn').classList.toggle('hidden', !isMaster(currentUser));
     }
-    document.getElementById('sitePlaceInput').addEventListener('change', e => {
+    document.getElementById('btnOpenSite').onclick = () => {
       if (!requireAdmin()) return;
-      designer.place = e.target.value.trim();
+      renderSiteSection();
+      document.getElementById('siteModal').classList.remove('hidden');
+      playTone('click');
+    };
+    document.getElementById('btnOpenUsers').onclick = () => {
+      if (!requireAdmin()) return;
+      hideUserPasswords();
+      resetUserForm();
+      renderUsersTable();
+      document.getElementById('usersModal').classList.remove('hidden');
+      playTone('click');
+    };
+    document.getElementById('btnSiteOk').onclick = () => {
+      if (!requireAdmin()) return;
+      designer.place = document.getElementById('sitePlaceInput').value.trim();
       saveDesigner();
-    });
+      closeModal('siteModal');
+      showToast('تم حفظ بيانات المكان', 'success');
+    };
     document.getElementById('siteLogoBtn').onclick = () => { if (requireMaster()) document.getElementById('siteLogoFile').click(); };
     document.getElementById('siteLogoRemove').onclick = () => { if (!requireMaster()) return; delete designer.siteLogo; saveDesigner(); renderSiteSection(); };
     document.getElementById('siteLogoFile').addEventListener('change', e => {
@@ -5002,7 +5104,7 @@
 
     window.closeModal = (id) => {
       document.getElementById(id).classList.add('hidden');
-      if (id === 'settingsModal') { hideUserPasswords(); resetUserForm(); }
+      if (id === 'settingsModal' || id === 'usersModal') { hideUserPasswords(); resetUserForm(); }
       playTone('click');
     };
     document.addEventListener('keydown', e => {
@@ -5013,7 +5115,7 @@
         const top = open[open.length - 1];
         if (top.id === 'printPreviewModal') { closePrintPreview(false); return; }
         top.classList.add('hidden');
-        if (top.id === 'settingsModal') { hideUserPasswords(); resetUserForm(); }
+        if (top.id === 'settingsModal' || top.id === 'usersModal') { hideUserPasswords(); resetUserForm(); }
       }
     });
 
@@ -5055,7 +5157,7 @@
       ]},
       { group: 'إضافة الشركات وجدول اليوم', items: [
         { k: 'entry.add', l: 'نموذج إضافة شركة', d: true },
-        { k: 'row.requiredFrom', l: 'عرض خلية «مطلوب لدى» (للعرض فقط)', d: true },
+        { k: 'row.requiredFrom', l: 'عرض خلية «مطلوب» (للعرض فقط)', d: true },
         { k: 'row.received', l: 'مربع «تم الاستلام»', d: true },
         { k: 'row.notReceived', l: 'مربع «لم يتم الاستلام»', d: true },
         { k: 'row.postponed', l: 'مربع «تم ترحيله» وتاريخ الترحيل', d: true },
@@ -5066,8 +5168,7 @@
         { k: 'table.exportAccess', l: 'زر حفظ نسخة Access', d: true }
       ]},
       { group: 'نافذة «مطلوب»', items: [
-        { k: 'req.mark', l: 'مربعا «مطلوب / غير مطلوب» وكتابة الملاحظة', d: true },
-        { k: 'req.edit', l: 'زر «تعديل» داخل نتائج البحث', d: true }
+        { k: 'req.mark', l: 'مربع «مطلوب» وكتابة الملاحظة', d: true }
       ]},
       { group: 'نافذة الموردين', items: [
         { k: 'sup.add', l: 'إضافة مورد', d: false },
@@ -5163,7 +5264,7 @@
     }
     const BUTTON_PERMS = ['btnManualYear', 'btnRequired', 'btnSuppliers', 'btnBindExcel', 'btnServerMode', 'btnImportExcelAll', 'btnExportAll',
       'btnThemeToggle', 'btnAppearance', 'btnReport', 'btnEditOwnUser', 'nav.days', 'row.edit', 'row.delete', 'table.print',
-      'table.export', 'table.exportAccess', 'req.edit', 'sup.import', 'sup.export', 'sup.edit', 'sup.delete'];
+      'table.export', 'table.exportAccess', 'sup.import', 'sup.export', 'sup.edit', 'sup.delete'];
     function renderPermButtons() {
       const u = users[permUserIdx];
       if (!u) return;
@@ -5298,6 +5399,7 @@
       applyDesigner();
       renderAll();
       updateLockUI();
+      runMarkMissed();
       playTone('success');
       showToast(`مرحبًا ${found.username}`, 'success');
     });
@@ -5535,11 +5637,7 @@
       const side = document.querySelector('.side-tabs');
       const months = document.getElementById('monthsList');
       const days = document.getElementById('daysList');
-      const server = document.getElementById('btnServerMode');
-      const imp = document.getElementById('btnImportExcelAll');
       if (!side.offsetParent) return;
-      // مسافة بين زر وضع الخادم والاستيراد = ضعف عرض زر الخادم
-      imp.style.marginInlineStart = (server.offsetWidth * 2) + 'px';
       const room = list => side.getBoundingClientRect().bottom - list.getBoundingClientRect().top - 8;
       months.style.height = room(months) + 'px';
       // أول 10 أيام ظاهرة كاملة والباقي بالتمرير
