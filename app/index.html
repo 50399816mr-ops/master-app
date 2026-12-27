@@ -1229,8 +1229,9 @@
     #printInvoiceArea td, #printInvoiceArea td * { line-height: 1.6 !important; }
 
     /* ===== اسم المستخدم أعلى اليسار، حركة، وسهم الموردين ===== */
-    .top-brand-bar #currentUserBadge { position: fixed; top: 6px; left: 8px; z-index: 60; }
-    .top-brand-bar { padding-top: 34px !important; }
+    #mlUserBox { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; margin-right: auto; order: 9; direction: ltr; align-items: flex-start; }
+    #mlUserBox .top-io-group { direction: rtl; margin: 0; }
+    #mlUserBox .export-menu { right: auto; left: 0; }
     .modal-backdrop.open .modal-card { animation: mlPop .25s ease; }
     .screen-card.active { animation: mlRise .3s ease; }
     .purple-table tbody tr { animation: mlFadeIn .3s ease; }
@@ -1282,10 +1283,11 @@
           <div id="exportMenu" class="export-menu">
             <button type="button" data-admin-only onclick="exportAllData('pdf')">📄 PDF</button>
             <button type="button" data-admin-only onclick="exportAllData('xlsx')">📊 Excel</button>
+            <button type="button" data-admin-only onclick="exportAllData('accdb')">🗄️ Access</button>
           </div>
         </div>
         <button type="button" id="importDataBtn" class="top-io-btn" onclick="triggerImportData()" data-admin-only>📥 استيراد</button>
-        <input type="file" id="importDataInput" accept=".xlsx,.xls,.pdf,application/pdf" style="display:none;" onchange="handleImportData(event)" />
+        <input type="file" id="importDataInput" accept=".xlsx,.xls,.pdf,.accdb,.mdb,application/pdf" style="display:none;" onchange="handleImportData(event)" />
       </div>
     </div>
 
@@ -2102,7 +2104,7 @@
           <div style="display: flex; gap: 8px; flex-wrap: wrap;">
             <button id="exportExcelBtn" class="btn-yellow" onclick="exportToExcelFile()" data-i18n="exportExcelBtn" data-admin-only>تصدير كملف إكسيل</button>
             <button id="importExcelBtn" class="btn-yellow" onclick="triggerImportExcel()" data-i18n="importExcelBtn" data-admin-only>استيراد من ملف إكسيل</button>
-            <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" style="display:none;" onchange="handleExcelImport(event)" />
+            <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv,.accdb,.mdb" style="display:none;" onchange="handleExcelImport(event)" />
           </div>
           <div style="display: flex; gap: 8px; flex-wrap: wrap;">
             <button class="btn-yellow" onclick="openLowStockModal()" data-i18n="lowStockReportBtn">تقرير ما قارب على الانتهاء</button>
@@ -2303,7 +2305,6 @@
               <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
                 <button type="button" class="btn-yellow" onclick="openRangeAction('supply', 'delete')" data-admin-only>🗑️ مسح من / الى</button>
                 <button type="button" class="btn-yellow" onclick="openRangeAction('supply', 'print')">🖨️ طباعة من / الى</button>
-                <button type="button" class="btn-yellow" onclick="resetSupplyCounter()" data-admin-only>🔄 تصفير عداد فواتير التوريد</button>
               </div>
             </div>
 
@@ -2984,6 +2985,12 @@
         <button type="button" class="btn-yellow" onclick="document.getElementById('placeLogoFile').click()">🖼️ اختيار لوجو</button>
         <button type="button" class="btn-yellow" onclick="removePlaceLogo()">حذف اللوجو</button>
         <input type="file" id="placeLogoFile" accept="image/*" style="display:none;" onchange="changePlaceLogo(this)" />
+      </div>
+      <div style="margin:0 0 12px; display:flex; gap:14px; flex-wrap:wrap; align-items:center; font-weight:800;">
+        <label>حجم اسم المكان <input type="range" id="placeSizeInput" min="12" max="48" step="1" oninput="changePlaceStyle()" /> <span id="placeSizeVal"></span></label>
+        <label>لون الخط <input type="color" id="placeColorInput" onchange="changePlaceStyle()" /></label>
+        <label>لون الخلفية <input type="color" id="placeBgInput" onchange="changePlaceStyle(true)" /></label>
+        <label><input type="checkbox" id="placeBgOn" onchange="changePlaceStyle()" /> إظهار الخلفية</label>
       </div>
       <div class="actions-row">
         <button type="button" class="btn-yellow natural-btn" onclick="closeBrandingModal()">إغلاق</button>
@@ -3908,7 +3915,6 @@
       <div class="actions-row">
         <button type="button" class="btn-yellow" onclick="openRangeAction('supplierReturns', 'delete')" data-admin-only>🗑️ مسح من / الى</button>
         <button type="button" class="btn-yellow" onclick="openRangeAction('supplierReturns', 'print')">🖨️ طباعة من / الى</button>
-        <button type="button" class="btn-yellow" onclick="openSupplierReturnsCounter()" data-admin-only>🔢 تصفير عداد المرتجعات</button>
         <button class="btn-yellow" onclick="closeSupplierReturnsReport()">رجوع</button>
       </div>
     </div>
@@ -5705,6 +5711,14 @@
       saveBranding(); applyBranding(); saveAllToLocalStorage();
       showToast('✅ تم حفظ عنوان المكان');
     }
+    function changePlaceStyle(pickedBg) {
+      if (!requireDefaultMaster()) { applyBranding(); return; }
+      appBranding.placeSize = +document.getElementById('placeSizeInput').value;
+      appBranding.placeColor = document.getElementById('placeColorInput').value;
+      appBranding.placeBg = document.getElementById('placeBgInput').value;
+      appBranding.placeBgOn = pickedBg === true || document.getElementById('placeBgOn').checked;
+      saveBranding(); applyBranding(); saveAllToLocalStorage();
+    }
     function removePlaceLogo() {
       if (!requireDefaultMaster()) return;
       appBranding.placeLogo = '';
@@ -6749,6 +6763,18 @@
       set('placeName', el => { el.textContent = b.placeName || ''; el.style.display = b.placeName ? '' : 'none'; });
       set('placeLogo', el => { if (b.placeLogo) el.src = b.placeLogo; else el.removeAttribute('src'); el.style.display = b.placeLogo ? '' : 'none'; });
       set('placeNameInput', el => el.value = b.placeName || '');
+      set('placeName', el => {
+        el.style.fontSize = b.placeSize ? b.placeSize + 'px' : 'clamp(14px,1.5vw,20px)';
+        el.style.color = b.placeColor || '';
+        el.style.background = b.placeBgOn ? (b.placeBg || '#2563eb') : '';
+        el.style.padding = b.placeBgOn ? '4px 14px' : '';
+        el.style.borderRadius = '10px';
+      });
+      set('placeSizeInput', el => el.value = b.placeSize || 20);
+      set('placeSizeVal', el => el.textContent = b.placeSize || 20);
+      set('placeColorInput', el => el.value = b.placeColor || '#ffffff');
+      set('placeBgInput', el => el.value = b.placeBg || '#2563eb');
+      set('placeBgOn', el => el.checked = !!b.placeBgOn);
       set('designerNameInput', el => el.value = b.designerName || '');
       set('appNameInput', el => el.value = b.appName || '');
       set('designerFontSelect', el => el.value = b.designerFont || 'segoe');
@@ -14746,6 +14772,7 @@
     async function exportAllData(kind) {
       if (!requirePerm('excel.exportTop')) return;
       closeExportMenu();
+      if (kind === 'accdb') return exportAccess();
       const stamp = getTodayDate();
       try {
         let saved;
@@ -16844,6 +16871,68 @@
       line.textContent = 'طبع بواسطة: ' + currentUser.username;
       const sup = $('supPrintArea');
       (document.body.classList.contains('printing-suppliers') && sup ? sup : area || document.body).appendChild(line);
+    });
+  })();
+  </script>
+
+  <script src="access-reader.min.js"></script>
+  <script>
+  (function () {
+    const $ = id => document.getElementById(id);
+    const box = document.createElement('div');
+    box.id = 'mlUserBox';
+    box.append($('currentUserBadge'), $('topIoGroup'));
+    document.querySelector('.top-brand-bar').appendChild(box);
+
+    // ---- Access: الأوراق نفسها كجداول ----
+    function accessTables() {
+      const wb = XLSX.read(new Uint8Array(buildExcelWorkbookBinary()), { type: 'array' });
+      const clean = n => String(n).replace(/[\[\].!`'";]/g, '_').slice(0, 64);
+      return wb.SheetNames.map(name => {
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { defval: '' });
+        if (!rows.length) return null;
+        const heads = Object.keys(rows[0]).slice(0, 64);
+        const columns = heads.map(h => ({
+          name: clean(h),
+          type: rows.every(r => typeof r[h] === 'number') ? 'double' : rows.some(r => String(r[h]).length > 255) ? 'memo' : 'text'
+        }));
+        return { name: clean(name), columns, rows: rows.map(r => heads.map((h, i) => columns[i].type === 'double' ? r[h] : String(r[h]))) };
+      }).filter(Boolean);
+    }
+    window.exportAccess = async function () {
+      const bridge = window.electronExcel;
+      if (!bridge || !bridge.saveAccess) { showToast('⚠️ تصدير Access يعمل في نسخة البرنامج (EXE) على ويندوز فقط.'); return; }
+      try {
+        showToast('⏳ جارٍ إنشاء ملف Access...');
+        const res = await bridge.saveAccess({ filename: 'بيانات_التطبيق_' + getTodayDate() + '.accdb', tables: accessTables() });
+        if (!res.ok) throw new Error(res.error);
+        showToast(res.canceled ? 'ℹ️ تم إلغاء التصدير.' : '✅ تم تصدير البيانات إلى Access: ' + res.filename);
+      } catch (e) { SoundFX.warn(); showToast('❌ ' + e.message); }
+    };
+    // يحوّل ملف Access إلى مصنف Excel ثم يمرره للاستيراد المعتاد
+    async function accessToExcel(file) {
+      const reader = new AccessReader(AccessBuffer.from(new Uint8Array(await file.arrayBuffer())));
+      let names = reader.getTableNames();
+      if (names.includes(SYS_SHEET)) names = [SYS_SHEET];   // ملف من هذا البرنامج: النسخة الكاملة
+      const wb = XLSX.utils.book_new();
+      names.forEach(n => {
+        try { XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(reader.getTable(n).getData()), n.slice(0, 31)); } catch (e) { console.error(n, e); }
+      });
+      if (!wb.SheetNames.length) throw new Error('لا توجد جداول مقروءة');
+      return new File([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })], 'access.xlsx');
+    }
+    const isAccess = f => f && /\.(accdb|mdb)$/i.test(f.name);
+    ['handleImportData', 'handleExcelImport'].forEach(fn => {
+      const orig = window[fn];
+      window[fn] = function (event) {
+        const file = event.target.files && event.target.files[0];
+        if (!isAccess(file)) return orig.apply(this, arguments);
+        if (!requirePermAny(['excel.importMain', 'excel.importTop'])) return;
+        event.target.value = '';
+        accessToExcel(file)
+          .then(x => window.handleExcelImport({ target: { files: [x], value: '' } }))
+          .catch(e => { SoundFX.warn(); showToast('❌ تعذّرت قراءة ملف Access: ' + e.message); });
+      };
     });
   })();
   </script>

@@ -12,6 +12,9 @@
       "preload.js",
       "fileIO.js",
       "sharedFile.js",
+      "accessExport.js",
+      "accessExport.ps1",
+      "accessReader.cjs",
       "app/**/*",
       "package.json"
     ],

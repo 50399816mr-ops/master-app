@@ -11,6 +11,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('electronExcel', {
   isElectron: true,
+  saveAccess: (payload) => ipcRenderer.invoke('export:save-access', payload),
   sharedInfo: () => ipcRenderer.invoke('shared:info'),
   sharedChoose: () => ipcRenderer.invoke('shared:choose'),
   sharedOff: () => ipcRenderer.invoke('shared:off'),

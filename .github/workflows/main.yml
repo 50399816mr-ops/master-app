@@ -16,6 +16,22 @@ jobs:
         run: npm ci
       - name: الفحص
         run: npm test
+      - name: تثبيت محرك Access للفحص
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Invoke-WebRequest "https://download.microsoft.com/download/3/5/C/35C84C36-661A-44E6-9324-8786B8DBE231/accessdatabaseengine_X64.exe" -OutFile ace.exe
+          $p = Start-Process .\ace.exe -ArgumentList '/quiet' -Wait -PassThru
+          Write-Output "ACE exit $($p.ExitCode)"
+      - name: فحص تصدير Access
+        continue-on-error: true
+        run: node ci/access-smoke.js
+      - name: رفع ملف Access التجريبي
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: access-smoke
+          path: ci/smoke.accdb
       - name: بناء النسخة المحمولة
         run: npm run dist:payload -- --publish=never
       - name: رفع النسخة المحمولة

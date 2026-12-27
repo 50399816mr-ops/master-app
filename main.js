@@ -16,6 +16,7 @@ const {
   readFileInfo, readFileBase64, atomicWriteFile, hashBuffer
 } = require('./fileIO');
 const { readShared, writeShared } = require('./sharedFile');
+const { buildAccessFile } = require('./accessExport');
 
 const APP_DIR = path.join(__dirname, 'app');
 const BASE_PORT = 17321;
@@ -285,6 +286,23 @@ function registerSharedIpc() {
 
 function registerIpc() {
   registerSharedIpc();
+  // تصدير Access حقيقي عبر محرك ACE على ويندوز
+  ipcMain.handle('export:save-access', async (event, payload) => {
+    try {
+      if (!mainWindow || event.sender !== mainWindow.webContents) return { ok: false, error: 'طلب من مصدر غير معروف' };
+      const name = path.basename(String((payload && payload.filename) || 'تصدير.accdb')).replace(/[<>:"/\\|?*]/g, '_');
+      const pick = await dialog.showSaveDialog(mainWindow, { title: 'حفظ ملف Access', defaultPath: name, filters: [{ name: 'Microsoft Access', extensions: ['accdb'] }] });
+      if (pick.canceled || !pick.filePath) return { ok: true, canceled: true };
+      // PowerShell لا يقرأ من داخل app.asar: ننسخ السكربت إلى المجلد المؤقت
+      const tmpDir = app.getPath('temp');
+      const scriptPath = path.join(tmpDir, 'ml-accessExport-' + process.pid + '.ps1');
+      fs.writeFileSync(scriptPath, fs.readFileSync(path.join(__dirname, 'accessExport.ps1')));
+      await buildAccessFile({ payload, targetPath: pick.filePath, scriptPath, tmpDir });
+      return { ok: true, canceled: false, filename: path.basename(pick.filePath) };
+    } catch (e) {
+      return { ok: false, error: String(e && e.message || e) };
+    }
+  });
   ipcMain.handle('excel:info', async () => {
     try {
       const info = readFileInfo(excelPath);
